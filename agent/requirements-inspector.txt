@@ -1,0 +1,5 @@
+agent-framework-core>=1.1.1,<1.3.0
+agent-dev-cli>=0.0.1b260427
+debugpy
+starlette
+uvicorn

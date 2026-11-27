@@ -1,0 +1,28 @@
+*.env
+.env
+.env.*
+!.env.example
+
+agent/.venv/
+agent/.venv-inspector/
+agent/.venv-prod/
+backend/.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+dist/
+
+# Local agent/editor state
+.agents/
+.aider-desk/
+.augment/
+.autohand/
+.claude/
+.codeartsdoer/
+.foundry/
+.vscode/*.log
+
+# Local source documents / sample uploads
+Winnie_the_Pooh*.pdf
+data/skills/
+skills/
