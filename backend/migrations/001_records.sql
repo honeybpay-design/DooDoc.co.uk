@@ -42,7 +42,7 @@ CREATE TABLE doodoc.invoices (
   description text NOT NULL DEFAULT '' CHECK (length(description) <= 5000),
   amount numeric(14, 2) NOT NULL CHECK (amount > 0),
   issue_date date NOT NULL,
-  due_date date NOT NULL,
+  due_date date NOT NULL CHECK (due_date >= issue_date),
   status text NOT NULL CHECK (status IN ('paid', 'unpaid')),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),

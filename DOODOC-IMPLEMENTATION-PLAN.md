@@ -6,6 +6,13 @@ Date: 27 November 2026
 
 Build a new DooDoc system for Azure UK South, retaining the existing user-facing workflows. This is a proposed architecture, not a deployed or verified system. The selected subscription is Subscription-bee-office (84e45a75-b64b-47d7-9357-b9e97842f1a1); the monthly budget ceiling is GBP 1,000. An itemized cost estimate remains outstanding.
 
+### Verification update — 27 November 2026
+
+- The standalone React/Vite frontend now has pinned dependencies and a portable Vite configuration. `npm run build` passes in `app/`.
+- The FastAPI backend compiles successfully and now exposes an explicit, environment-controlled CORS policy for a separate frontend origin.
+- A DooDoc-specific Microsoft Foundry hosted agent is deployed and smoke-tested separately. It is not yet connected to the DooDoc document and bookkeeping API.
+- The frontend still uses PocketBase contracts for authentication and records; PostgreSQL API integration remains the next application integration milestone.
+
 ## Proposed architecture
 
 - Portable React frontend and separately deployed backend/API. Preserve current workflows while replacing platform-specific build and hosting dependencies, including icon: virtual imports.

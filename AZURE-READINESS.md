@@ -4,6 +4,12 @@ Target: new Azure resources in UK South (London). Subscription selection is pend
 
 ## Findings
 
+### Verification update — 27 November 2026
+
+- `app/` now installs from a pinned lockfile and `npm run build` passes with a portable Vite configuration.
+- The new FastAPI backend compiles and has an explicit `CORS_ALLOWED_ORIGINS` configuration.
+- The DooDoc Foundry agent has been deployed and smoke-tested, but this does not constitute deployment of the frontend, backend, database, or document storage system.
+
 - app contains a React/Vite frontend and PocketBase hooks. The PocketBase client uses the current origin.
 - No PocketBase executable, collection migrations, database, or deployable backend configuration was found. Collection access rules and existing data cannot be verified from this checkout.
 - The frontend depends on platform-provided packages, an absolute platform Vite configuration, /static/ assets and /.sfs/ fonts, which need a portable hosting solution.

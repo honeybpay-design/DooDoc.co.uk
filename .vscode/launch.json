@@ -5,10 +5,7 @@
       "name": "Debug Local Agent/Workflow HTTP Server",
       "type": "debugpy",
       "request": "attach",
-      "connect": {
-        "host": "localhost",
-        "port": 5679
-      },
+      "connect": { "host": "localhost", "port": 5679 },
       "preLaunchTask": "Open Agent Inspector",
       "internalConsoleOptions": "neverOpen",
       "postDebugTask": "Terminate All Tasks"
@@ -17,13 +14,21 @@
       "name": "Debug Local Agent/Workflow in Terminal",
       "type": "debugpy",
       "request": "attach",
-      "connect": {
-        "host": "localhost",
-        "port": 5679
-      },
+      "connect": { "host": "localhost", "port": 5679 },
       "preLaunchTask": "Run Agent/Workflow in Terminal",
       "internalConsoleOptions": "neverOpen",
       "postDebugTask": "Terminate All Tasks"
+    },
+    {
+      "name": "Debug DooDoc API",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "cwd": "${workspaceFolder}/backend",
+      "args": ["api:app", "--host", "127.0.0.1", "--port", "8000"],
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true
     }
   ]
 }

@@ -20,6 +20,7 @@ dist/
 .claude/
 .codeartsdoer/
 .foundry/
+.azd-local/
 .vscode/*.log
 
 # Local source documents / sample uploads

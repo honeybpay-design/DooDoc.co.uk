@@ -3,70 +3,46 @@
   "tasks": [
     {
       "label": "Validate prerequisites",
-      "type": "aitk",
-      "command": "debug-check-prerequisites",
-      "args": {
-        "portOccupancy": [5679, 8088]
-      }
+      "type": "shell",
+      "command": "if (Test-Path '${workspaceFolder}/my-agent-xr92r5/src/agent-framework-agent-basic-responses/.venv/Scripts/python.exe') { exit 0 } else { Write-Error 'Agent .venv is missing. Create it in the service folder and install requirements.txt.'; exit 1 }",
+      "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
+      "problemMatcher": []
     },
     {
       "label": "Run Agent/Workflow HTTP Server",
       "type": "shell",
-      "command": "\"${workspaceFolder}\\agent\\.venv-inspector\\Scripts\\python.exe\" -m debugpy --listen 127.0.0.1:5679 -m agentdev run \"${workspaceFolder}\\agent\\main.py\" --verbose --port 8088",
+      "command": "'${workspaceFolder}/my-agent-xr92r5/src/agent-framework-agent-basic-responses/.venv/Scripts/python.exe' -m debugpy --listen 127.0.0.1:5679 '${workspaceFolder}/my-agent-xr92r5/src/agent-framework-agent-basic-responses/main.py'",
       "isBackground": true,
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
+      "options": { "cwd": "${workspaceFolder}" },
       "dependsOn": ["Validate prerequisites"],
       "problemMatcher": {
-        "pattern": [{
-          "regexp": "^.*$",
-          "file": 0,
-          "location": 1,
-          "message": 2
-        }],
-        "background": {
-          "activeOnStart": true,
-          "beginsPattern": ".*",
-          "endsPattern": "Application startup complete|[Rr]unning on|Started server process"
-        }
+        "pattern": [{ "regexp": "^.*$", "file": 0, "location": 1, "message": 2 }],
+        "background": { "activeOnStart": true, "beginsPattern": ".*", "endsPattern": "[Rr]unning on|Started server process|Listening" }
       }
     },
     {
       "label": "Open Agent Inspector",
       "type": "shell",
       "command": "echo '${input:openAgentInspector}'",
-      "presentation": {
-        "reveal": "never"
-      },
+      "presentation": { "reveal": "never" },
       "dependsOn": ["Run Agent/Workflow HTTP Server"]
     },
     {
       "label": "Run Agent/Workflow in Terminal",
       "type": "shell",
-      "command": "\"${workspaceFolder}\\agent\\.venv-inspector\\Scripts\\python.exe\" -m debugpy --listen 127.0.0.1:5679 -m agentdev run \"${workspaceFolder}\\agent\\main.py\" --verbose --port 8088",
+      "command": "'${workspaceFolder}/my-agent-xr92r5/src/agent-framework-agent-basic-responses/.venv/Scripts/python.exe' -m debugpy --listen 127.0.0.1:5679 '${workspaceFolder}/my-agent-xr92r5/src/agent-framework-agent-basic-responses/main.py'",
       "isBackground": true,
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": ["Validate prerequisites"],
       "problemMatcher": {
-        "pattern": [{
-          "regexp": "^.*$",
-          "file": 0,
-          "location": 1,
-          "message": 2
-        }],
-        "background": {
-          "activeOnStart": true,
-          "beginsPattern": ".*",
-          "endsPattern": "Application startup complete|[Rr]unning on|Started server process"
-        }
+        "pattern": [{ "regexp": "^.*$", "file": 0, "location": 1, "message": 2 }],
+        "background": { "activeOnStart": true, "beginsPattern": ".*", "endsPattern": "[Rr]unning on|Started server process|Listening" }
       }
     },
     {
       "label": "Terminate All Tasks",
-      "command": "echo ${input:terminate}",
       "type": "shell",
+      "command": "echo ${input:terminate}",
       "problemMatcher": []
     }
   ],
@@ -75,10 +51,7 @@
       "id": "openAgentInspector",
       "type": "command",
       "command": "ai-mlstudio.openTestTool",
-      "args": {
-        "triggeredFrom": "tasks",
-        "port": 8088
-      }
+      "args": { "triggeredFrom": "tasks", "port": 8088 }
     },
     {
       "id": "terminate",
