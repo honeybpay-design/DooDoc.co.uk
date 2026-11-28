@@ -28,7 +28,7 @@ function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-navy-100 bg-white/90 backdrop-blur">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-navy-900 focus:px-4 focus:py-2 focus:text-white">Skip to content</a>
-      <div className="wrap flex h-[4.25rem] items-center justify-between">
+      <div className="wrap flex min-h-[5.25rem] items-center justify-between">
         <Link to="/" aria-label="DooDoc home"><Logo /></Link>
         <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
           {NAV.map(([to, label]) => (

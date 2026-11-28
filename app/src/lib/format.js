@@ -67,7 +67,7 @@ export function printHtml(title, body) {
 h1{font-size:28px;margin:0 0 4px}h2{font-size:15px;margin:28px 0 8px}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #dcebd9;vertical-align:top}
 th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#2e4a2c}
-.r{text-align:right}.muted{color:#4a5a48}.brand{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #32cd32;padding-bottom:16px;margin-bottom:24px}
+.r{text-align:right}.muted{color:#4a5a48}.brand{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #7cfc00;padding-bottom:16px;margin-bottom:24px}
 .tot td{font-weight:700;border-bottom:0}.big{font-size:22px;font-weight:700}
 </style></head><body>${body}</body></html>`);
   doc.close();

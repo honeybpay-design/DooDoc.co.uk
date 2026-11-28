@@ -3,9 +3,9 @@ import Check from "icon:check";
 
 export function Logo({ className = '' }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-ink ${className}`}>
-      <img src="/static/doodoc-ball.png" alt="" width="56" height="56" className="h-12 w-12 shrink-0 sm:h-14 sm:w-14 drop-shadow-[0_4px_6px_rgba(10,42,9,.25)]" />
-      <span>Doo<span className="text-mint-700">Doc</span></span>
+    <span className={`logo-lockup gap-2 sm:gap-3 ${className}`}>
+      <img src="/static/doodoc-ball.png" alt="DooDoc.co.uk" width="76" height="76" className="logo-ball h-16 w-16 shrink-0 sm:h-[4.75rem] sm:w-[4.75rem]" />
+      <span className="logo-wordmark" aria-hidden="true">Doo<span className="text-mint-500">Doc</span></span>
     </span>
   );
 }
@@ -18,7 +18,8 @@ export function Ball({ size = 96, className = '', delay = 0, spin = false }) {
       aria-hidden="true"
       width={size}
       height={size}
-      loading="lazy"
+      loading={size >= 104 ? "eager" : "lazy"}
+      decoding="async"
       style={{ width: size, height: size, animationDelay: delay + 's' }}
       className={`ball pointer-events-none select-none ${spin ? 'ball-sway' : 'ball-bob'} ${className}`}
     />
@@ -59,7 +60,7 @@ export function SectionHead({ eyebrow, title, text, center = false, className = 
   return (
     <div className={`${center ? "mx-auto text-center" : ""} max-w-2xl ${className}`}>
       {eyebrow && <p className="eyebrow mb-4">{eyebrow}</p>}
-      <h2 className="text-3xl font-bold sm:text-4xl">{title}</h2>
+      <h2 className="text-4xl font-extrabold sm:text-5xl lg:text-6xl">{title}</h2>
       {text && <p className="mt-4 text-lg text-muted">{text}</p>}
     </div>
   );

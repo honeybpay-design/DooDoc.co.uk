@@ -42,7 +42,7 @@ export class Pdf {
   line(x1, y1, x2, y2, { width = 0.7, color = "#dcebd9" } = {}) {
     this.ops.push(`${hex(color)} RG ${width} w ${x1} ${this.height - y1} m ${x2} ${this.height - y2} l S`);
   }
-  rect(x, y, w, h, color = "#f1f8f0") {
+  rect(x, y, w, h, color = "#f2ffd6") {
     this.ops.push(`${hex(color)} rg ${x} ${this.height - y - h} ${w} ${h} re f`);
   }
   wrap(str, maxW, size = 11, bold = false) {

@@ -71,10 +71,11 @@ export default function Home() {
     <>
       <section className="grid-bg relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-b from-white via-white/80 to-white" aria-hidden="true" />
+        <Ball size={250} className="hero-center-ball absolute left-1/2 top-[54%] z-0 hidden -translate-x-1/2 -translate-y-1/2 opacity-95 lg:block" spin />
         <div className="wrap relative grid items-center gap-14 py-14 sm:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:py-28">
-          <div>
+          <div className="relative z-10">
             <p className="rise pill pill-green mb-6">Made for the UK's self-employed</p>
-            <h1 className="rise rise-2 text-[2.5rem] font-bold leading-[1.04] sm:text-6xl">
+            <h1 className="rise rise-2 max-w-5xl text-[3rem] font-extrabold leading-[1.02] sm:text-7xl lg:text-[5.25rem]">
               Manage your self-employed tax and documents in <span className="relative whitespace-nowrap"><span className="relative z-10">one simple app.</span><span aria-hidden="true" className="absolute inset-x-0 bottom-1 z-0 h-3 rounded-full bg-mint-300/70 sm:h-4" /></span>
             </h1>
             <p className="rise rise-3 mt-6 max-w-xl text-lg text-muted sm:text-xl">
@@ -86,7 +87,7 @@ export default function Home() {
             </div>
             <p className="mt-5 text-sm font-medium text-muted">Free to start. No card needed.</p>
           </div>
-          <HeroMock />
+          <div className="relative z-10"><HeroMock /></div>
         </div>
       </section>
 

@@ -3,7 +3,7 @@ import { gbp, niceDate } from "./format";
 
 const INK = "#0b0f0b";
 const MUTED = "#4a5a48";
-const GREEN = "#32cd32";
+const GREEN = "#7cfc00";
 
 export function invoicePdf(inv) {
   const p = new Pdf();
@@ -11,14 +11,14 @@ export function invoicePdf(inv) {
   p.text("Invoice", 50, 80, { size: 30, bold: true, color: INK });
   p.text(inv.number, 50, 102, { size: 12, color: MUTED });
   p.text(inv.from_name || "", 545, 80, { size: 13, bold: true, align: "right" });
-  p.line(50, 125, 545, 125, { width: 1.5, color: "#32cd32" });
+  p.line(50, 125, 545, 125, { width: 1.5, color: GREEN });
   const cols = [["Billed to", inv.client], ["Issued", niceDate(inv.issue_date)], ["Due", niceDate(inv.due_date)], ["Status", inv.status === "paid" ? "Paid" : "Unpaid"]];
   cols.forEach(([k, v], i) => {
     const x = 50 + i * 130;
     p.text(k.toUpperCase(), x, 155, { size: 8.5, bold: true, color: MUTED });
     p.wrap(v, 120, 12, true).slice(0, 2).forEach((l, j) => p.text(l, x, 173 + j * 15, { size: 12, bold: true }));
   });
-  p.rect(50, 225, 495, 26, "#f1f8f0");
+  p.rect(50, 225, 495, 26, "#f2ffd6");
   p.text("DESCRIPTION", 60, 242, { size: 8.5, bold: true, color: MUTED });
   p.text("AMOUNT", 535, 242, { size: 8.5, bold: true, color: MUTED, align: "right" });
   let y = 275;
@@ -44,7 +44,7 @@ export function summaryPdf({ name, from, to, summary, rows }) {
   const boxes = [["Income", summary.income], ["Expenses", summary.expenses], ["Profit", summary.profit]];
   boxes.forEach(([k, v], i) => {
     const x = 50 + i * 168;
-    p.rect(x, 115, 159, 58, "#f1f8f0");
+    p.rect(x, 115, 159, 58, "#f2ffd6");
     p.text(k.toUpperCase(), x + 12, 135, { size: 8.5, bold: true, color: MUTED });
     p.text(gbp(v), x + 12, 160, { size: 17, bold: true });
   });
@@ -52,7 +52,7 @@ export function summaryPdf({ name, from, to, summary, rows }) {
   p.text(`Income Tax ${gbp(summary.incomeTax)}   |   Class 4 National Insurance ${gbp(summary.class4)}   |   Total ${gbp(summary.total)}`, 50, 222, { size: 10, color: MUTED });
   let y = 255;
   const header = () => {
-    p.rect(50, y - 14, 495, 22, "#f1f8f0");
+    p.rect(50, y - 14, 495, 22, "#f2ffd6");
     [["DATE", 58, "left"], ["TYPE", 130, "left"], ["DESCRIPTION", 180, "left"], ["CATEGORY", 330, "left"], ["VAT", 450, "right"], ["AMOUNT", 538, "right"]].forEach(([t, x, a]) => p.text(t, x, y, { size: 8, bold: true, color: MUTED, align: a }));
     y += 22;
   };
