@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import AuthShell from "../components/AuthShell";
 import { Field, Notice, TextInput } from "../components/ui";
-import { pb } from "../lib/pb";
+import { apiRequest } from "../lib/api";
 
-const post = (path, body) => pb.send(path, { method: "POST", body, requestKey: null });
-const message = (err, fallback) => err?.response?.error || fallback;
+const post = (path, body) => apiRequest(path, { method: "POST", body });
+const message = (err, fallback) => err?.message || fallback;
 
 export default function ForgotPassword() {
   const navigate = useNavigate();
@@ -25,7 +25,7 @@ export default function ForgotPassword() {
     setErrors({});
     setBusy(true);
     try {
-      await post("/api/solotax/reset-request", { email: email.trim() });
+      await post("/v1/auth/password-reset/request", { email: email.trim() });
       setStep(2);
       if (e === undefined) setResent(true);
     } catch (err) {
@@ -44,7 +44,7 @@ export default function ForgotPassword() {
     if (Object.keys(errs).length) return;
     setBusy(true);
     try {
-      await post("/api/solotax/reset-confirm", { email: email.trim(), code, password });
+      await post("/v1/auth/password-reset/confirm", { email: email.trim(), code, password });
       setStep(3);
     } catch (err) {
       setFormError(message(err, "We couldn't change your password. Please try again."));

@@ -4,8 +4,8 @@ import Plus from "icon:plus";
 import { Empty, Loading, PageHead, StatusPill } from "../../components/app";
 import { Field, Notice, TextInput } from "../../components/ui";
 import { useAuth } from "../../lib/auth";
-import { pb } from "../../lib/pb";
 import { useRecords } from "../../lib/data";
+import { createRecord, deleteRecord, updateRecord } from "../../lib/api";
 import { addDays, download, gbp, niceDate, today } from "../../lib/format";
 import { invoicePdf } from "../../lib/pdfs";
 
@@ -40,10 +40,7 @@ function InvoiceForm({ items, onCancel, onSaved }) {
     if (Object.keys(errs).length) return;
     setBusy(true);
     try {
-      await pb.collection("invoices").create(
-        { owner: user.id, number: f.number.trim(), from_name: f.from_name.trim(), client: f.client.trim(), description: f.description.trim(), amount: Number(f.amount), issue_date: f.issue_date, due_date: f.due_date, status: "unpaid" },
-        { requestKey: null },
-      );
+      await createRecord("invoices", { number: f.number.trim(), from_name: f.from_name.trim(), client: f.client.trim(), description: f.description.trim(), amount: Number(f.amount), issue_date: f.issue_date, due_date: f.due_date, status: "unpaid" });
       onSaved();
     } catch {
       setError("We couldn't save that invoice just now. Please try again.");
@@ -89,14 +86,14 @@ export default function Invoices() {
   async function toggle(i) {
     setErr("");
     try {
-      await pb.collection("invoices").update(i.id, { status: i.status === "paid" ? "unpaid" : "paid" }, { requestKey: null });
+      await updateRecord("invoices", i.id, { number: i.number, from_name: i.from_name || "", client: i.client, description: i.description || "", amount: Number(i.amount), issue_date: i.issue_date, due_date: i.due_date, status: i.status === "paid" ? "unpaid" : "paid" });
       inv.reload();
     } catch { setErr("We couldn't update that invoice just now. Please try again."); }
   }
   async function remove(id) {
     setErr("");
     try {
-      await pb.collection("invoices").delete(id, { requestKey: null });
+      await deleteRecord("invoices", id);
       setConfirmId("");
       setMsg("Invoice deleted.");
       inv.reload();

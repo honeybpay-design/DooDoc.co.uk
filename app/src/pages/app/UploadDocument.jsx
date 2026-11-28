@@ -4,8 +4,7 @@ import Camera from "icon:camera";
 import FileUp from "icon:file-up";
 import { Field, Notice, TextInput } from "../../components/ui";
 import { PageHead } from "../../components/app";
-import { useAuth } from "../../lib/auth";
-import { pb } from "../../lib/pb";
+import { createRecord, uploadDocument } from "../../lib/api";
 import { EXPENSE_CATEGORIES, guessCategory } from "../../lib/categories";
 import { today } from "../../lib/format";
 import { readReceipt } from "../../lib/ocr";
@@ -14,7 +13,6 @@ const MAX = 10 * 1024 * 1024;
 const OK_TYPES = ["application/pdf", "image/jpeg", "image/png"];
 
 export default function UploadDocument() {
-  const { user } = useAuth();
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
   const [fileError, setFileError] = useState("");
@@ -96,25 +94,17 @@ export default function UploadDocument() {
     if (Object.keys(errs).length) return;
     setBusy(true);
     try {
-      const body = new FormData();
-      body.append("owner", user.id);
-      body.append("name", form.supplier.trim().slice(0, 200));
-      body.append("file", file);
-      const doc = await pb.collection("documents").create(body, { requestKey: null });
-      await pb.collection("transactions").create(
-        {
-          owner: user.id,
-          date: form.date,
+      const doc = await uploadDocument(file, form.supplier.trim().slice(0, 200));
+      await createRecord("transactions", {
+          transaction_date: form.date,
           type: "expense",
           description: form.supplier.trim(),
           amount: Number(form.amount),
           vat: form.vat === "" ? 0 : Number(form.vat),
           category: form.category,
           status: "confirmed",
-          document: doc.id,
-        },
-        { requestKey: null },
-      );
+          document_id: doc.id,
+        });
       setDone(form.supplier.trim());
     } catch {
       setError("We couldn't save that just now. Please try again.");

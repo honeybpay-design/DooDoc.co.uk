@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Loading, PageHead, Stat } from "../../components/app";
 import { Notice } from "../../components/ui";
 import { useAuth } from "../../lib/auth";
-import { pb } from "../../lib/pb";
+import { apiRequest } from "../../lib/api";
 import { useRecords } from "../../lib/data";
 import { gbp } from "../../lib/format";
 import { TAX_YEARS, currentTaxYear, summarise } from "../../lib/tax";
@@ -21,7 +21,7 @@ export default function TaxEstimate() {
     const v = e.target.checked;
     setVat(v);
     setErr("");
-    try { await pb.collection("members").update(user.id, { vat_registered: v }, { requestKey: null }); }
+    try { await apiRequest("/v1/me", { method: "PUT", body: { vat_registered: v } }); }
     catch { setVat(!v); setErr("We couldn't save that setting just now."); }
   }
 

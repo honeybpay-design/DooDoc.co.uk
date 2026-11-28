@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Field, Notice, SectionHead, TextInput } from "../components/ui";
-import { pb } from "../lib/pb";
+import { apiRequest } from "../lib/api";
 import Clock from "icon:clock";
 import LifeBuoy from "icon:life-buoy";
 
@@ -23,10 +23,7 @@ export default function Contact() {
     if (Object.keys(errs).length) return;
     setBusy(true);
     try {
-      await pb.collection("enquiries").create(
-        { name: form.name.trim().slice(0, 100), email: form.email.trim(), message: form.message.trim().slice(0, 5000) },
-        { requestKey: null },
-      );
+      await apiRequest("/v1/public/enquiries", { method: "POST", body: { name: form.name.trim().slice(0, 100), email: form.email.trim(), message: form.message.trim().slice(0, 5000) } });
       setSent(true);
       setForm({ name: "", email: "", message: "" });
     } catch {

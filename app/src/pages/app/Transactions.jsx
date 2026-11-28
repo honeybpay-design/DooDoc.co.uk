@@ -4,16 +4,14 @@ import Plus from "icon:plus";
 import { Empty, Loading, PageHead, StatusPill } from "../../components/app";
 import DocLink from "../../components/DocLink";
 import { Field, Notice, TextInput } from "../../components/ui";
-import { useAuth } from "../../lib/auth";
-import { pb } from "../../lib/pb";
 import { useRecords } from "../../lib/data";
+import { createRecord, deleteRecord, updateRecord, uploadDocument } from "../../lib/api";
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES, categoriesFor, guessCategory } from "../../lib/categories";
 import { day, gbp, niceDate, today } from "../../lib/format";
 
 const blank = (type = "expense") => ({ id: "", type, date: today(), description: "", amount: "", vat: "", category: categoriesFor(type)[categoriesFor(type).length - 1], status: "confirmed" });
 
 function TxForm({ initial, onCancel, onSaved }) {
-  const { user } = useAuth();
   const [f, setF] = useState(initial);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -58,15 +56,11 @@ function TxForm({ initial, onCancel, onSaved }) {
     };
     try {
       if (file) {
-        const body = new FormData();
-        body.append("owner", user.id);
-        body.append("name", f.description.trim().slice(0, 200));
-        body.append("file", file);
-        const doc = await pb.collection("documents").create(body, { requestKey: null });
-        data.document = doc.id;
+        const doc = await uploadDocument(file, f.description.trim().slice(0, 200));
+        data.document_id = doc.id;
       }
-      if (f.id) await pb.collection("transactions").update(f.id, data, { requestKey: null });
-      else await pb.collection("transactions").create({ ...data, owner: user.id }, { requestKey: null });
+      if (f.id) await updateRecord("transactions", f.id, { ...data, transaction_date: data.date, document_id: data.document_id });
+      else await createRecord("transactions", { ...data, transaction_date: data.date, document_id: data.document_id });
       onSaved();
     } catch {
       setError("We couldn't save that just now. Please try again.");
@@ -144,7 +138,7 @@ export default function Transactions() {
   async function remove(id) {
     setErr("");
     try {
-      await pb.collection("transactions").delete(id, { requestKey: null });
+      await deleteRecord("transactions", id);
       setMsg("Transaction deleted.");
       setConfirmId("");
       tx.reload();
@@ -155,7 +149,7 @@ export default function Transactions() {
 
   async function confirm(t) {
     try {
-      await pb.collection("transactions").update(t.id, { status: "confirmed" }, { requestKey: null });
+      await updateRecord("transactions", t.id, { document_id: t.document || null, type: t.type, transaction_date: t.date, description: t.description, amount: Number(t.amount), vat: Number(t.vat || 0), category: t.category, status: "confirmed" });
       tx.reload();
     } catch {
       setErr("We couldn't update that just now. Please try again.");

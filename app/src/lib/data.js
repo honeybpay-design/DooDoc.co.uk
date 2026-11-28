@@ -1,32 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
-import { pb } from "./pb";
+import { fileUrl as apiFileUrl, listRecords } from "./api";
 import { useAuth } from "./auth";
 
-// Loads every record the signed-in person owns from one place.
 export function useRecords(name, sort = "-created") {
   const { user } = useAuth();
   const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(user));
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) { setItems([]); setLoading(false); return undefined; }
     const controller = new AbortController();
     setLoading(true);
-    pb.collection(name)
-      .getFullList({ sort, signal: controller.signal, requestKey: null })
-      .then((list) => {
-        setItems(list);
-        setError("");
-        setLoading(false);
-      })
-      .catch((e) => {
-        if (controller.signal.aborted) return;
-        if (e?.isAbort) return;
-        setError("We couldn't load this just now. Please refresh and try again.");
-        setLoading(false);
-      });
+    listRecords(name, { signal: controller.signal }).then((list) => {
+      const sorted = [...list].sort((a, b) => String(b.created || b.date || "").localeCompare(String(a.created || a.date || "")));
+      setItems(sorted); setError(""); setLoading(false);
+    }).catch((e) => {
+      if (controller.signal.aborted) return;
+      setError(e.status === 401 ? "Your session has expired. Please log in again." : "We couldn't load this just now. Please refresh and try again.");
+      setLoading(false);
+    });
     return () => controller.abort();
   }, [name, sort, user, tick]);
 
@@ -34,7 +28,4 @@ export function useRecords(name, sort = "-created") {
   return { items, loading, error, reload };
 }
 
-export async function fileUrl(record, filename) {
-  const token = await pb.files.getToken();
-  return pb.files.getURL(record, filename, { token });
-}
+export function fileUrl(record) { return apiFileUrl(record); }
