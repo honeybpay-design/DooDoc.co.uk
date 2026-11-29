@@ -7,7 +7,9 @@ import psycopg
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MIGRATIONS = ROOT / "backend" / "migrations"
+MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
+if not MIGRATIONS.is_dir():
+    MIGRATIONS = ROOT / "backend" / "migrations"
 
 
 def main() -> None:
