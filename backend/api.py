@@ -270,15 +270,15 @@ def user_transaction(user: AuthenticatedUser) -> Iterator[tuple[psycopg.Connecti
         raise HTTPException(status_code=503, detail="Database is unavailable") from exc
 
 
-def list_records(connection: psycopg.Connection, table: Literal["documents", "transactions", "invoices"], limit: int, offset: int) -> list[dict]:
+def list_records(connection: psycopg.Connection, table: Literal["documents", "transactions", "invoices"], limit: int, offset: int, owner_id: UUID) -> list[dict]:
     columns = {
         "documents": "id, owner_id, name, storage_key, original_filename, content_type, size_bytes, created_at",
         "transactions": "id, owner_id, document_id, type, transaction_date, description, amount, vat, category, status, created_at, updated_at",
         "invoices": "id, owner_id, number, from_name, client, description, amount, issue_date, due_date, status, created_at, updated_at",
     }[table]
     rows = connection.execute(
-        f"SELECT {columns} FROM doodoc.{table} ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
-        (limit, offset),
+        f"SELECT {columns} FROM doodoc.{table} WHERE owner_id = %s ORDER BY created_at DESC, id LIMIT %s OFFSET %s",
+        (owner_id, limit, offset),
     ).fetchall()
     return [dict(row) for row in rows]
 
@@ -299,7 +299,7 @@ def readyz() -> dict[str, str]:
 
 
 @app.get("/v1/me")
-def me(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str | None]:
+def me(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str | bool | None]:
     try:
         with psycopg.connect(database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
@@ -371,10 +371,10 @@ async def upload_document(
 @app.get("/v1/documents/{record_id}/download")
 def download_document(record_id: UUID, user: AuthenticatedUser = Depends(current_user)) -> FileResponse:
     storage_dir = os.path.abspath(os.environ.get("DOCUMENT_STORAGE_DIR", ".local-storage/documents"))
-    with user_transaction(user) as (connection, _):
+    with user_transaction(user) as (connection, owner_id):
         row = connection.execute(
-            "SELECT storage_key, original_filename, content_type FROM doodoc.documents WHERE id = %s",
-            (record_id,),
+            "SELECT storage_key, original_filename, content_type FROM doodoc.documents WHERE id = %s AND owner_id = %s",
+            (record_id, owner_id),
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Document not found")
@@ -404,8 +404,8 @@ def documents(
     offset: int = Query(0, ge=0),
     user: AuthenticatedUser = Depends(current_user),
 ) -> list[dict]:
-    with user_transaction(user) as (connection, _):
-        return list_records(connection, "documents", limit, offset)
+    with user_transaction(user) as (connection, owner_id):
+        return list_records(connection, "documents", limit, offset, owner_id)
 
 
 @app.post("/v1/documents", status_code=status.HTTP_201_CREATED)
@@ -423,14 +423,14 @@ def create_document(payload: DocumentInput, user: AuthenticatedUser = Depends(cu
 
 @app.put("/v1/documents/{record_id}")
 def update_document(record_id: UUID, payload: DocumentInput, user: AuthenticatedUser = Depends(current_user)) -> dict:
-    with user_transaction(user) as (connection, _):
+    with user_transaction(user) as (connection, owner_id):
         row = connection.execute(
             """UPDATE doodoc.documents
                SET name = %s, storage_key = %s, original_filename = %s,
                    content_type = %s, size_bytes = %s
-               WHERE id = %s
+               WHERE id = %s AND owner_id = %s
                RETURNING id, owner_id, name, storage_key, original_filename, content_type, size_bytes, created_at""",
-            (payload.name, payload.storage_key, payload.original_filename, payload.content_type, payload.size_bytes, record_id),
+            (payload.name, payload.storage_key, payload.original_filename, payload.content_type, payload.size_bytes, record_id, owner_id),
         ).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Document not found")
@@ -439,8 +439,8 @@ def update_document(record_id: UUID, payload: DocumentInput, user: Authenticated
 
 @app.delete("/v1/documents/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_document(record_id: UUID, user: AuthenticatedUser = Depends(current_user)) -> None:
-    with user_transaction(user) as (connection, _):
-        row = connection.execute("DELETE FROM doodoc.documents WHERE id = %s RETURNING id", (record_id,)).fetchone()
+    with user_transaction(user) as (connection, owner_id):
+        row = connection.execute("DELETE FROM doodoc.documents WHERE id = %s AND owner_id = %s RETURNING id", (record_id, owner_id)).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Document not found")
 
@@ -451,8 +451,8 @@ def transactions(
     offset: int = Query(0, ge=0),
     user: AuthenticatedUser = Depends(current_user),
 ) -> list[dict]:
-    with user_transaction(user) as (connection, _):
-        return list_records(connection, "transactions", limit, offset)
+    with user_transaction(user) as (connection, owner_id):
+        return list_records(connection, "transactions", limit, offset, owner_id)
 
 
 @app.post("/v1/transactions", status_code=status.HTTP_201_CREATED)
@@ -471,15 +471,15 @@ def create_transaction(payload: TransactionInput, user: AuthenticatedUser = Depe
 
 @app.put("/v1/transactions/{record_id}")
 def update_transaction(record_id: UUID, payload: TransactionInput, user: AuthenticatedUser = Depends(current_user)) -> dict:
-    with user_transaction(user) as (connection, _):
+    with user_transaction(user) as (connection, owner_id):
         row = connection.execute(
             """UPDATE doodoc.transactions
                SET document_id = %s, type = %s, transaction_date = %s,
                    description = %s, amount = %s, vat = %s, category = %s, status = %s
-               WHERE id = %s
+               WHERE id = %s AND owner_id = %s
                RETURNING id, owner_id, document_id, type, transaction_date, description, amount, vat, category, status, created_at, updated_at""",
             (payload.document_id, payload.type, payload.transaction_date, payload.description, payload.amount,
-             payload.vat, payload.category, payload.status, record_id),
+             payload.vat, payload.category, payload.status, record_id, owner_id),
         ).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Transaction not found")
@@ -488,8 +488,8 @@ def update_transaction(record_id: UUID, payload: TransactionInput, user: Authent
 
 @app.delete("/v1/transactions/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_transaction(record_id: UUID, user: AuthenticatedUser = Depends(current_user)) -> None:
-    with user_transaction(user) as (connection, _):
-        row = connection.execute("DELETE FROM doodoc.transactions WHERE id = %s RETURNING id", (record_id,)).fetchone()
+    with user_transaction(user) as (connection, owner_id):
+        row = connection.execute("DELETE FROM doodoc.transactions WHERE id = %s AND owner_id = %s RETURNING id", (record_id, owner_id)).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Transaction not found")
 
@@ -500,8 +500,8 @@ def invoices(
     offset: int = Query(0, ge=0),
     user: AuthenticatedUser = Depends(current_user),
 ) -> list[dict]:
-    with user_transaction(user) as (connection, _):
-        return list_records(connection, "invoices", limit, offset)
+    with user_transaction(user) as (connection, owner_id):
+        return list_records(connection, "invoices", limit, offset, owner_id)
 
 
 @app.post("/v1/invoices", status_code=status.HTTP_201_CREATED)
@@ -524,15 +524,15 @@ def create_invoice(payload: InvoiceInput, user: AuthenticatedUser = Depends(curr
 def update_invoice(record_id: UUID, payload: InvoiceInput, user: AuthenticatedUser = Depends(current_user)) -> dict:
     if payload.due_date < payload.issue_date:
         raise HTTPException(status_code=422, detail="due_date must not precede issue_date")
-    with user_transaction(user) as (connection, _):
+    with user_transaction(user) as (connection, owner_id):
         row = connection.execute(
             """UPDATE doodoc.invoices
                SET number = %s, from_name = %s, client = %s, description = %s,
                    amount = %s, issue_date = %s, due_date = %s, status = %s
-               WHERE id = %s
+               WHERE id = %s AND owner_id = %s
                RETURNING id, owner_id, number, from_name, client, description, amount, issue_date, due_date, status, created_at, updated_at""",
             (payload.number, payload.from_name, payload.client, payload.description, payload.amount,
-             payload.issue_date, payload.due_date, payload.status, record_id),
+             payload.issue_date, payload.due_date, payload.status, record_id, owner_id),
         ).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Invoice not found")
@@ -541,8 +541,8 @@ def update_invoice(record_id: UUID, payload: InvoiceInput, user: AuthenticatedUs
 
 @app.delete("/v1/invoices/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_invoice(record_id: UUID, user: AuthenticatedUser = Depends(current_user)) -> None:
-    with user_transaction(user) as (connection, _):
-        row = connection.execute("DELETE FROM doodoc.invoices WHERE id = %s RETURNING id", (record_id,)).fetchone()
+    with user_transaction(user) as (connection, owner_id):
+        row = connection.execute("DELETE FROM doodoc.invoices WHERE id = %s AND owner_id = %s RETURNING id", (record_id, owner_id)).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Invoice not found")
 
