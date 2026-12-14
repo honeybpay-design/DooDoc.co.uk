@@ -63,3 +63,9 @@
   apply ด้วยมือ: `export API_IMAGE=<image ปัจจุบัน>` ก่อนรัน เพื่อไม่ให้ image ถูกย้อนกลับ
 - Microsoft-hosted agent ใน org ใหม่ต้องขอ parallelism grant (ฟรี รอ 2-3 วันทำการ) หรือใช้ self-hosted agent บน Azure
   แล้วเลือกผ่านพารามิเตอร์ `agentPool`
+
+## Deploy บน Azure โดยไม่ต้องมี CI server
+    doodoc-web/infrastructure/scripts/deploy_api.sh dev              # build ใน ACR dev + deploy dev (tag = git short SHA)
+    doodoc-web/infrastructure/scripts/deploy_api.sh stg  <tag>       # promote image เดียวกัน (az acr import) -> stg
+    doodoc-web/infrastructure/scripts/deploy_api.sh prod <tag>       # ต้องระบุ tag ชัดเจน
+สคริปต์เช็ค `/v1/health` ให้เป็น 200 ก่อนจบ ทดสอบแล้วกับ dev และ stg (digest ตรงกัน)

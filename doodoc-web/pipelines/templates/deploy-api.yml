@@ -32,7 +32,7 @@ steps:
         if [ "$ENV" != "dev" ]; then
           # promote the exact image built for dev (same digest) into this environment's registry
           az acr import --subscription $SUB --name $ACR --force \
-            --source ${{ parameters.devAcr }}.azurecr.io/$IMG \
+            --source $IMG \
             --registry /subscriptions/$SUB/resourceGroups/rg-doodoc-dev-uks/providers/Microsoft.ContainerRegistry/registries/${{ parameters.devAcr }}
         fi
         az containerapp update --subscription $SUB -g $RG -n $APP --image $ACR.azurecr.io/$IMG -o none
