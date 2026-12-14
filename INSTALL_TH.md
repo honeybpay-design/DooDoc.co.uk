@@ -69,3 +69,9 @@
     doodoc-web/infrastructure/scripts/deploy_api.sh stg  <tag>       # promote image เดียวกัน (az acr import) -> stg
     doodoc-web/infrastructure/scripts/deploy_api.sh prod <tag>       # ต้องระบุ tag ชัดเจน
 สคริปต์เช็ค `/v1/health` ให้เป็น 200 ก่อนจบ ทดสอบแล้วกับ dev และ stg (digest ตรงกัน)
+
+## CI อัตโนมัติบน Azure (ACR Task)
+- `doodoc-web/pipelines/acr-task.yaml`: commit เข้า `main` -> test -> build -> push -> deploy dev อัตโนมัติ (stg/prod ยัง promote ด้วยมือ)
+- ติดตั้งครั้งเดียว: ใส่ `GITHUB_PAT=...` ใน `.env.ci` ที่ root (git-ignored) แล้วรัน `doodoc-web/infrastructure/scripts/setup_acr_task.sh`
+- Token: GitHub fine-grained, เฉพาะ repo นี้, Contents=Read, Metadata=Read, Webhooks=Read and write
+- Identity `id-doodoc-ci-dev` มีสิทธิ์ Contributor เฉพาะ `rg-doodoc-dev-uks`
