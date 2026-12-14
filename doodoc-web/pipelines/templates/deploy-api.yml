@@ -1,0 +1,45 @@
+parameters:
+  - name: env
+    type: string
+  - name: azureSubscription
+    type: string
+  - name: subscriptionId
+    type: string
+  - name: imageRepo
+    type: string
+  - name: imageTag
+    type: string
+  - name: devAcr
+    type: string
+
+steps:
+  - checkout: none
+  - task: AzureCLI@2
+    displayName: promote image + update API (${{ parameters.env }})
+    inputs:
+      azureSubscription: ${{ parameters.azureSubscription }}
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: |
+        set -euo pipefail
+        az config set extension.use_dynamic_install=yes_without_prompt extension.dynamic_install_allow_preview=true >/dev/null
+        SUB=${{ parameters.subscriptionId }}
+        ENV=${{ parameters.env }}
+        RG=rg-doodoc-$ENV-uks
+        APP=ca-doodoc-api-$ENV
+        ACR=acrdoodoc$ENV
+        IMG=${{ parameters.imageRepo }}:${{ parameters.imageTag }}
+        if [ "$ENV" != "dev" ]; then
+          # promote the exact image built for dev (same digest) into this environment's registry
+          az acr import --subscription $SUB --name $ACR --force \
+            --source ${{ parameters.devAcr }}.azurecr.io/$IMG \
+            --registry /subscriptions/$SUB/resourceGroups/rg-doodoc-dev-uks/providers/Microsoft.ContainerRegistry/registries/${{ parameters.devAcr }}
+        fi
+        az containerapp update --subscription $SUB -g $RG -n $APP --image $ACR.azurecr.io/$IMG -o none
+        FQDN=$(az containerapp show --subscription $SUB -g $RG -n $APP --query properties.configuration.ingress.fqdn -o tsv)
+        for i in $(seq 1 30); do
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://$FQDN/v1/health || true)
+          [ "$code" = 200 ] && { echo "health ok after $i tries"; exit 0; }
+          sleep 10
+        done
+        echo "health check failed for $ENV"; exit 1

@@ -51,3 +51,15 @@
 - Key Vault/Storage ปิด public access (ใช้ private endpoint) — เข้าจากเครื่อง dev ต้องเปิด firewall ชั่วคราว
 - prod ใช้ Key Vault ชื่อ `kv-doodoc-prod-uks` (ชื่อ `kv-doodoc-prod` ติด soft-delete เก่าใน subscription 1)
 - ยังไม่ได้ทำ: Entra External ID, Defender, budget alerts, worker/job image จริง, Foundry model deployments
+
+## CI/CD บน Azure DevOps (GitHub เก็บโค้ดอย่างเดียว)
+- ไฟล์: `doodoc-web/pipelines/azure-pipelines.yml` (+ `templates/deploy-api.yml`)
+- ลำดับ: test -> what-if Bicep -> `az acr build` (ACR dev) -> deploy dev -> [อนุมัติ] stg -> [อนุมัติ] prod
+  stg/prod ใช้ image เดียวกับ dev (`az acr import`) ไม่ build ใหม่
+- ต้องมี: Azure DevOps organization + project, service connection ชื่อ `sc-doodoc-azure` (Workload identity federation,
+  สิทธิ์ Contributor ที่ rg-doodoc-{dev,stg,prod}-uks), environment `doodoc-dev|stg|prod` (ใส่ Approval ที่ stg/prod),
+  และ GitHub service connection สำหรับดึงซอร์ส
+- Pipeline ไม่ apply Bicep (จะ reset รหัสผ่าน PostgreSQL และต้องสิทธิ์สร้าง role) ใช้ what-if ตรวจอย่างเดียว
+  apply ด้วยมือ: `export API_IMAGE=<image ปัจจุบัน>` ก่อนรัน เพื่อไม่ให้ image ถูกย้อนกลับ
+- Microsoft-hosted agent ใน org ใหม่ต้องขอ parallelism grant (ฟรี รอ 2-3 วันทำการ) หรือใช้ self-hosted agent บน Azure
+  แล้วเลือกผ่านพารามิเตอร์ `agentPool`

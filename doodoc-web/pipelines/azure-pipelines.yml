@@ -1,0 +1,148 @@
+# DooDoc CI/CD on Azure DevOps. Source stays in GitHub (code storage only); build, registry and runtime are all Azure.
+# Flow: test -> IaC validate (what-if) -> build image in dev ACR -> deploy dev -> [approval] stg -> [approval] prod.
+# Infrastructure *apply* is intentionally NOT done here (it resets the PostgreSQL password and needs role-assignment rights);
+# use environments/*.bicepparam by hand - see INSTALL_TH.md.
+
+trigger:
+  branches: { include: [main] }
+  paths: { include: [doodoc-web, hmrc-sandbox-client, pipelines] }
+pr:
+  branches: { include: [main] }
+
+parameters:
+  - name: agentPool
+    displayName: Agent pool ('Azure Pipelines' = Microsoft-hosted; needs a parallelism grant on new orgs)
+    type: string
+    default: Azure Pipelines
+
+variables:
+  azureSubscription: sc-doodoc-azure          # Azure Resource Manager service connection (workload identity federation)
+  subscriptionId: 84e45a75-b64b-47d7-9357-b9e97842f1a1
+  imageRepo: doodoc-api
+  imageTag: $(Build.BuildId)
+  devAcr: acrdoodocdev
+
+stages:
+  - stage: Test
+    pool:
+      ${{ if eq(parameters.agentPool, 'Azure Pipelines') }}:
+        vmImage: ubuntu-latest
+      ${{ else }}:
+        name: ${{ parameters.agentPool }}
+    jobs:
+      - job: pytest
+        steps:
+          - task: UsePythonVersion@0
+            inputs: { versionSpec: '3.12' }
+          - script: |
+              python -m pip install -r doodoc-web/backend/requirements.txt
+              cd doodoc-web/backend && python -m pytest -q --junitxml=$(Build.ArtifactStagingDirectory)/backend.xml
+            displayName: backend tests
+          - script: |
+              python -m pip install -r hmrc-sandbox-client/requirements.txt
+              cd hmrc-sandbox-client && python -m pytest -q --junitxml=$(Build.ArtifactStagingDirectory)/hmrc.xml
+            displayName: hmrc client tests (mocked)
+          - task: PublishTestResults@2
+            condition: always()
+            inputs: { testResultsFiles: '$(Build.ArtifactStagingDirectory)/*.xml', testResultsFormat: JUnit }
+
+  - stage: IaC
+    displayName: Validate infrastructure
+    dependsOn: Test
+    pool:
+      ${{ if eq(parameters.agentPool, 'Azure Pipelines') }}:
+        vmImage: ubuntu-latest
+      ${{ else }}:
+        name: ${{ parameters.agentPool }}
+    jobs:
+      - job: whatif
+        steps:
+          - task: AzureCLI@2
+            displayName: bicep build + what-if (dev/stg/prod)
+            inputs:
+              azureSubscription: $(azureSubscription)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                cd doodoc-web/infrastructure/azure
+                az bicep build --file main.bicep --stdout > /dev/null
+                export PG_ADMIN_PASSWORD='what-if-only-Aa1_'
+                for e in dev stg prod; do
+                  echo "=== what-if $e"
+                  az deployment group what-if --subscription $(subscriptionId) -g rg-doodoc-$e-uks \
+                    --parameters environments/$e.bicepparam --no-pretty-print --query "changes[].changeType" -o tsv | sort | uniq -c
+                done
+
+  - stage: Build
+    dependsOn: [Test, IaC]
+    pool:
+      ${{ if eq(parameters.agentPool, 'Azure Pipelines') }}:
+        vmImage: ubuntu-latest
+      ${{ else }}:
+        name: ${{ parameters.agentPool }}
+    jobs:
+      - job: acr_build
+        steps:
+          - task: AzureCLI@2
+            displayName: az acr build (dev registry)
+            inputs:
+              azureSubscription: $(azureSubscription)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                az acr build --subscription $(subscriptionId) -r $(devAcr) \
+                  -t $(imageRepo):$(imageTag) doodoc-web/backend
+
+  - stage: DeployDev
+    dependsOn: Build
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    pool:
+      ${{ if eq(parameters.agentPool, 'Azure Pipelines') }}:
+        vmImage: ubuntu-latest
+      ${{ else }}:
+        name: ${{ parameters.agentPool }}
+    jobs:
+      - deployment: dev
+        environment: doodoc-dev
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - template: templates/deploy-api.yml
+                  parameters: { env: dev, azureSubscription: $(azureSubscription), subscriptionId: $(subscriptionId), imageRepo: $(imageRepo), imageTag: $(imageTag), devAcr: $(devAcr) }
+
+  - stage: DeployStg
+    dependsOn: DeployDev
+    pool:
+      ${{ if eq(parameters.agentPool, 'Azure Pipelines') }}:
+        vmImage: ubuntu-latest
+      ${{ else }}:
+        name: ${{ parameters.agentPool }}
+    jobs:
+      - deployment: stg
+        environment: doodoc-stg          # add an Approval check on this environment in Azure DevOps
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - template: templates/deploy-api.yml
+                  parameters: { env: stg, azureSubscription: $(azureSubscription), subscriptionId: $(subscriptionId), imageRepo: $(imageRepo), imageTag: $(imageTag), devAcr: $(devAcr) }
+
+  - stage: DeployProd
+    dependsOn: DeployStg
+    pool:
+      ${{ if eq(parameters.agentPool, 'Azure Pipelines') }}:
+        vmImage: ubuntu-latest
+      ${{ else }}:
+        name: ${{ parameters.agentPool }}
+    jobs:
+      - deployment: prod
+        environment: doodoc-prod         # add an Approval check on this environment in Azure DevOps
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - template: templates/deploy-api.yml
+                  parameters: { env: prod, azureSubscription: $(azureSubscription), subscriptionId: $(subscriptionId), imageRepo: $(imageRepo), imageTag: $(imageTag), devAcr: $(devAcr) }
