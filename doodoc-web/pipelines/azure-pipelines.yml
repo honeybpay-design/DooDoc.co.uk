@@ -1,7 +1,7 @@
 # DooDoc CI/CD on Azure DevOps. Source stays in GitHub (code storage only); build, registry and runtime are all Azure.
 # Flow: test -> IaC validate (what-if) -> build image in dev ACR -> deploy dev -> [approval] stg -> [approval] prod.
 # Infrastructure *apply* is intentionally NOT done here (it resets the PostgreSQL password and needs role-assignment rights);
-# use environments/*.bicepparam by hand - see INSTALL_TH.md.
+# use environments/*.bicepparam by hand - see INSTALL.md.
 
 trigger:
   branches: { include: [main] }
