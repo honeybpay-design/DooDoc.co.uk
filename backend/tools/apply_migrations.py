@@ -17,6 +17,9 @@ BOOTSTRAP_CHECKS = {
     "003_identity_integrity.sql": "SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'documents_owner_fk')",
     "004_local_auth.sql": "SELECT to_regclass('doodoc.credentials') IS NOT NULL",
     "005_enquiries.sql": "SELECT to_regclass('doodoc.enquiries') IS NOT NULL",
+    "006_rls_policies.sql": "SELECT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'doodoc' AND tablename = 'members' AND policyname = 'members_self')",
+    "007_blueprint_schema.sql": "SELECT to_regclass('doodoc.tax_rule_versions') IS NOT NULL",
+    "008_seed_tax_rules_and_knowledge.sql": "SELECT EXISTS (SELECT 1 FROM doodoc.tax_years WHERE id = '2026-27')",
 }
 
 
