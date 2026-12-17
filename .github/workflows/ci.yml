@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+      - run: python -m compileall -q backend integrations
+      - run: python -m pytest backend/tests -q
+
+  database:
+    # Applies every migration to a real PostgreSQL and proves tenant isolation (RLS).
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: doodoc
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci@localhost:5432/doodoc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r backend/requirements.txt
+      - name: Apply migrations
+        run: python backend/tools/apply_migrations.py
+      - name: Migrations are idempotent (second run applies nothing)
+        run: |
+          python backend/tools/apply_migrations.py > out.txt
+          cat out.txt
+          ! grep -q '^APPLIED' out.txt
+      - name: Row-level security isolation test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/tests/rls.sql
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run build:prod
+      - name: No secrets in the shipped bundle
+        run: "! grep -rEi 'sk_live_|sk_test_|whsec_|BEGIN (RSA )?PRIVATE KEY' dist"
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image (repo-root context)
+        run: docker build -f backend/Dockerfile -t doodoc-api:ci .
+      - name: API image starts and answers /healthz
+        run: |
+          docker run -d --name api -p 8000:8000 -e ENVIRONMENT=development doodoc-api:ci
+          for i in $(seq 1 20); do curl -fs http://127.0.0.1:8000/healthz && exit 0; sleep 2; done
+          docker logs api; exit 1
+      - name: API image refuses an unsafe production config
+        run: |
+          if docker run --rm -e ENVIRONMENT=production -e AUTH_MODE=local doodoc-api:ci > out.txt 2>&1; then
+            echo "container started with an unsafe production config"; exit 1
+          fi
+          cat out.txt
+          grep -q "Unsafe production configuration" out.txt
+      - name: Build web image
+        run: docker build -t doodoc-web:ci app
