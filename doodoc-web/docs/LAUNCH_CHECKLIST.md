@@ -6,7 +6,7 @@ Status key: [x] done and verified, [~] built but not yet exercised for real, [ ]
 | Env | Code | Billing/SMTP | Origin lock | Alerts |
 |---|---|---|---|---|
 | dev | latest `main` (CI deploys every push) | off | off | none |
-| stg | `58b243d` (promoted 2026-12-18, smoke-tested through Front Door; `/docs` off, direct access 403) | off | off | availability, 5xx |
+| stg | `58b243d` (promoted 2026-12-18, smoke-tested through Front Door; `/docs` off, direct access 403) | off | **enforced** (2026-12-18; verified: via Front Door 200, direct with only the FDID header 403, `/v1/health` open for probes) | availability, 5xx, **latency, restarts, app failures** |
 | prod | `58b243d` (promoted 2026-12-18 with owner approval; smoke-tested through Front Door: `/docs` and `/openapi.json` 404, direct access 403, billing closed) | off | off | availability, 5xx |
 
 ## Go-live plan (critical path, in order)
@@ -60,7 +60,7 @@ Research and the full requirement map are in `docs/legal/LEGAL_REVIEW_BRIEF.md`.
 - [ ] Register/point doodoc.co.uk (DNS to Front Door, custom domain + managed certificate), then set `PUBLIC_BASE_URL`. **You (DNS), Eng**
 - [ ] Decide on WAF Premium (GBP 251.63/month per profile, irreversible, needed for managed OWASP rules). Recommended before storing user data. **You**
 - [ ] Apply Bicep for prod carefully. It resets the PostgreSQL admin password, and it drops anything set outside Bicep that is not in the template: the billing secrets/env that `enable_billing.sh` wrote, and (unless `ORIGIN_SECRET`/`ORIGIN_LOCK` are exported) the origin lock. Re-run both scripts after any apply. Live settings already match `frontDoorId`. **Eng**
-- [~] Origin lock (second secret header from Front Door, so the container address alone cannot skip the WAF): code and Bicep done and tested. Roll out per environment with `infrastructure/scripts/enable_origin_lock.sh <env>` (report mode, waits for proof, then enforce, auto-rollback). Start with stg. Not yet run against Azure. **Eng**
+- [~] Origin lock (second secret header from Front Door, so the container address alone cannot skip the WAF): done and verified on **stg** 2026-12-18 with `infrastructure/scripts/enable_origin_lock.sh stg` (Front Door took about 15 minutes to propagate the rule). prod still to do: `enable_origin_lock.sh prod`. **Eng**
 
 ## Operations
 - [x] Hardening (2026-12-18): Stripe calls time out at 5 s with circuit breaker and stale-if-error; failures are logged; API docs off outside `ENVIRONMENT=local`; unset `ENVIRONMENT` fails closed; `no-store` on all `/v1` responses, long cache on hashed assets, gzip; second subscription blocked; dependencies pinned (`requirements.txt`, tests in `requirements-dev.txt`)

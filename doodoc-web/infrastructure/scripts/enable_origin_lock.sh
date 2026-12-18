@@ -17,12 +17,13 @@
 #                   (or ORIGIN_LOCK=off to disable entirely).
 #
 # Needs: az (logged in, Contributor on the resource group), curl, openssl, python. No secret is printed or written to disk.
-# Known trade-off: the secret is passed to `az` as a command-line argument (az has no file or stdin option for these
-# two commands), so it is briefly visible in this machine's process list. Run it from your own machine only.
+# Known trade-off: the Front Door rule is written from a temp file, but `az containerapp secret set` has no file or stdin
+# option, so the secret is briefly visible in this machine's process list there. Run it from your own machine only.
 # Infrastructure-as-code alternative: set ORIGIN_SECRET and ORIGIN_LOCK for the bicepparam files (see LAUNCH_CHECKLIST).
 # NOTE: do not mix the two on one environment without re-running this script after a Bicep apply, because a Bicep apply
 # with ORIGIN_SECRET unset removes the rule-set binding and the container env var.
 set -euo pipefail
+export MSYS_NO_PATHCONV=1   # Git Bash would otherwise rewrite /subscriptions/... into Windows paths
 SUB=84e45a75-b64b-47d7-9357-b9e97842f1a1
 E=${1:?usage: enable_origin_lock.sh <dev|stg|prod>}
 case $E in dev|stg|prod) ;; *) echo "env must be dev|stg|prod"; exit 1;; esac
@@ -54,13 +55,22 @@ SECRET=$(openssl rand -hex 32)   # 64 hex characters, safe in headers and shell
 # 1. Front Door
 az afd rule-set show --subscription $SUB -g "$RG" --profile-name $PROFILE --rule-set-name $RULESET -o none 2>/dev/null \
   || az afd rule-set create --subscription $SUB -g "$RG" --profile-name $PROFILE --rule-set-name $RULESET -o none
-if az afd rule show --subscription $SUB -g "$RG" --profile-name $PROFILE --rule-set-name $RULESET --rule-name $RULE -o none 2>/dev/null; then
-  az afd rule delete --subscription $SUB -g "$RG" --profile-name $PROFILE --rule-set-name $RULESET --rule-name $RULE --yes -o none
-fi
-az afd rule create --subscription $SUB -g "$RG" --profile-name $PROFILE --rule-set-name $RULESET --rule-name $RULE \
-  --order 1 --action-name ModifyRequestHeader --header-action Overwrite --header-name X-Origin-Verify --header-value "$SECRET" -o none
-az afd route update --subscription $SUB -g "$RG" --profile-name $PROFILE --endpoint-name $ENDPOINT --route-name $ROUTE \
-  --rule-sets $RULESET -o none
+# The rule is written with `az rest` and a body file (PUT creates or replaces it), so the secret is neither on the
+# command line nor in any error text.
+native() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf %s "$1"; fi; }   # Windows python/az cannot read /tmp paths
+BODY=$(mktemp); trap 'rm -f "$BODY" "${BODY2:-}"' EXIT
+BODY_ARG=$(native "$BODY")
+SECRET_VALUE="$SECRET" python -c 'import json,os,sys; open(sys.argv[1],"w").write(json.dumps({"properties":{"order":1,"matchProcessingBehavior":"Continue","conditions":[],"actions":[{"name":"ModifyRequestHeader","parameters":{"typeName":"DeliveryRuleHeaderActionParameters","headerAction":"Overwrite","headerName":"X-Origin-Verify","value":os.environ["SECRET_VALUE"]}}]}}))' "$BODY_ARG"
+az rest --method put -o none --body "@$BODY_ARG" \
+  --url "https://management.azure.com/subscriptions/$SUB/resourceGroups/$RG/providers/Microsoft.Cdn/profiles/$PROFILE/ruleSets/$RULESET/rules/$RULE?api-version=2024-02-01" >/dev/null
+rm -f "$BODY"
+# `az afd route update` has no plain --rule-sets option in this CLI, so bind the rule set with a PATCH on the route.
+RULESET_ID="/subscriptions/$SUB/resourceGroups/$RG/providers/Microsoft.Cdn/profiles/$PROFILE/ruleSets/$RULESET"
+BODY2=$(mktemp); BODY2_ARG=$(native "$BODY2")
+python -c 'import json,sys; open(sys.argv[1],"w").write(json.dumps({"properties":{"ruleSets":[{"id":sys.argv[2]}]}}))' "$BODY2_ARG" "$RULESET_ID"
+az rest --method patch -o none --body "@$BODY2_ARG" \
+  --url "https://management.azure.com/subscriptions/$SUB/resourceGroups/$RG/providers/Microsoft.Cdn/profiles/$PROFILE/afdEndpoints/$ENDPOINT/routes/$ROUTE?api-version=2024-02-01" >/dev/null
+rm -f "$BODY2"
 echo "[$E] Front Door now adds X-Origin-Verify"
 
 # 2. API, report mode first (the header is not enforced yet, so nothing can break)
