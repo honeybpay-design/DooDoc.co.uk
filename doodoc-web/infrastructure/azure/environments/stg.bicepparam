@@ -15,3 +15,4 @@ param frontDoorId = '88b6d4b5-07a8-4e9c-a842-f512f72cff65'
 // A later apply without these variables switches the lock off on both Front Door and the API together.
 param originLock = readEnvironmentVariable('ORIGIN_LOCK', 'off')
 param originSecret = readEnvironmentVariable('ORIGIN_SECRET', '')
+param customDomains = empty(readEnvironmentVariable('CUSTOM_DOMAINS', '')) ? [] : split(readEnvironmentVariable('CUSTOM_DOMAINS', ''), ',')

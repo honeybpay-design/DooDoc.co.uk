@@ -46,6 +46,7 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
           <span className="ws-plan-label">Your plan</span>
           <strong>{tier ? TIER[tier] ?? tier : '…'}</strong>
           {tier === 'free' && <a href="#/pricing">Unlock all lessons →</a>}
+          <a href="#/signin">{tier === 'free' ? 'Member sign in' : 'Account'}</a>
         </div>
         <a className="ws-home" href="#/">← Back to home page</a>
       </aside>

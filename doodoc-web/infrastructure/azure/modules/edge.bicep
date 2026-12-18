@@ -6,6 +6,9 @@ param originLock string = 'off'
 @secure()
 param originSecret string = ''
 
+@description('Custom host names served by Front Door, for example www.doodoc.co.uk. Only list a name once its DNS records are in place and Front Door shows it as Approved (infrastructure/scripts/enable_custom_domain.sh does that check).')
+param customDomains array = []
+
 var lockOn = originLock != 'off' && !empty(originSecret)
 
 resource waf 'Microsoft.Network/FrontDoorWebApplicationFirewallPolicies@2024-02-01' = {
@@ -94,11 +97,21 @@ resource addOriginHeader 'Microsoft.Cdn/profiles/ruleSets/rules@2024-02-01' = if
   }
 }
 
+// Managed certificate, issued and renewed by Front Door once the DNS validation record exists.
+resource domains 'Microsoft.Cdn/profiles/customDomains@2024-02-01' = [for h in customDomains: {
+  parent: afd
+  name: replace(h, '.', '-')
+  properties: { hostName: h, tlsSettings: { certificateType: 'ManagedCertificate', minimumTlsVersion: 'TLS12' } }
+}]
+
+var domainRefs = [for (h, i) in customDomains: { id: domains[i].id }]
+
 resource route 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = {
   parent: endpoint
   name: 'route-api'
   properties: {
     originGroup: { id: og.id }
+    customDomains: domainRefs
     ruleSets: lockOn ? [{ id: ruleSet.id }] : []
     supportedProtocols: ['Http', 'Https']
     patternsToMatch: ['/*']
@@ -117,7 +130,8 @@ resource secPolicy 'Microsoft.Cdn/profiles/securityPolicies@2024-02-01' = {
     parameters: {
       type: 'WebApplicationFirewall'
       wafPolicy: { id: waf.id }
-      associations: [{ domains: [{ id: endpoint.id }], patternsToMatch: ['/*'] }]
+      // Every host name must be listed here, otherwise traffic on it would skip the WAF.
+      associations: [{ domains: concat([{ id: endpoint.id }], domainRefs), patternsToMatch: ['/*'] }]
     }
   }
 }

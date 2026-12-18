@@ -413,3 +413,20 @@ def test_stripe_client_has_short_timeout_and_a_retry():
     gw = StripeGateway(BillingSettings("sk_test_x", "whsec_x", SECRET, PRICES, "https://doodoc.test", ""))
     req = gw.client._requestor
     assert req._client._timeout <= 5 and req._options.max_network_retries == 1
+
+
+def test_signout_expires_the_cookie_with_the_same_flags_it_was_set_with(billing):
+    c = member_client()
+    assert c.get("/v1/billing/status").json()["tier"] == "standard"
+    r = c.post("/v1/billing/signout")
+    assert r.status_code == 204
+    header = r.headers["set-cookie"]
+    # A browser only deletes a cookie when name, path and flags match the one it holds.
+    assert header.startswith('doodoc_member=""') and "Max-Age=0" in header and "Path=/" in header
+    assert "HttpOnly" in header and "Secure" in header and "SameSite=lax" in header
+
+
+def test_signout_needs_no_billing_setup(monkeypatch):
+    for k in ("STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "SESSION_SECRET", "STRIPE_PRICES"):
+        monkeypatch.delenv(k, raising=False)
+    assert TestClient(app).post("/v1/billing/signout").status_code == 204

@@ -260,6 +260,14 @@ def restore(body: RestoreIn, request: Request, background: BackgroundTasks):
     return {"ok": True, "message": "If that email has an active membership, we have sent a sign-in link. It works for 20 minutes."}
 
 
+@router.post("/billing/signout", status_code=204)
+def signout():
+    """Forget this browser. Needs no billing setup and reveals nothing; the subscription itself is untouched."""
+    resp = Response(status_code=204)
+    cookie.clear(resp)
+    return resp
+
+
 @router.get("/billing/restore/confirm")
 def restore_confirm(token: str, request: Request):
     gw = _gw()

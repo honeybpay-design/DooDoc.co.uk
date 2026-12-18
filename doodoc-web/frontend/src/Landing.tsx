@@ -41,6 +41,7 @@ export default function Landing() {
           <a href="#pricing">Pricing</a>
           <a href="#/updates">Updates</a>
           <a href="#faq">FAQ</a>
+          <a href="#/signin">Sign in</a>
           <a className="btn btn-light" href="#/workspace">Open workspace</a>
         </nav>
       </div></header>

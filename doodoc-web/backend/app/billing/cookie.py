@@ -51,6 +51,11 @@ def set_member(resp, secret: str, customer_id: str) -> None:
                     samesite="lax", path="/")
 
 
+def clear(resp) -> None:
+    """Sign out: expire the membership cookie with the same flags it was set with."""
+    resp.delete_cookie(COOKIE, httponly=True, secure=True, samesite="lax", path="/")
+
+
 RESTORE_TTL = 20 * 60
 
 

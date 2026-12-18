@@ -24,6 +24,8 @@ param originLock string = 'off'
 @secure()
 @description('Shared secret that Front Door adds as X-Origin-Verify and the API checks. Required unless originLock is off.')
 param originSecret string = ''
+@description('Custom host names for Front Door, e.g. [\'www.doodoc.co.uk\']. Leave empty until the DNS records exist.')
+param customDomains array = []
 
 var suffix = 'doodoc-${env}'
 var tags = { project: 'doodoc', env: env, owner: 'honeyb2024', managedBy: 'bicep' }
@@ -113,7 +115,7 @@ module apps 'modules/apps.bicep' = {
 
 module edge 'modules/edge.bicep' = {
   name: 'edge'
-  params: { suffix: suffix, env: env, tags: tags, apiFqdn: apps.outputs.apiFqdn, originLock: originLock, originSecret: originSecret }
+  params: { suffix: suffix, env: env, tags: tags, apiFqdn: apps.outputs.apiFqdn, originLock: originLock, originSecret: originSecret, customDomains: customDomains }
 }
 
 output apiFqdn string = apps.outputs.apiFqdn

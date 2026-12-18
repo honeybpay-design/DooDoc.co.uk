@@ -6,11 +6,12 @@ import { WorkspaceFooter } from './Footer'
 import Invoices from './Invoices'
 import Learn from './Learn'
 import Pricing from './Pricing'
+import SignIn from './SignIn'
 import Tools from './Tools'
 import Updates from './Updates'
 import { Overview, Shell } from './Workspace'
 
-const WORKSPACE = ['/workspace', '/calculator', '/invoices', '/tax-to-grow', '/updates', '/learn', '/tools', '/pricing'] as const
+const WORKSPACE = ['/workspace', '/calculator', '/invoices', '/tax-to-grow', '/updates', '/learn', '/tools', '/pricing', '/signin'] as const
 const LEGAL_ROUTES = ['/privacy', '/terms', '/refunds', '/complaints', '/accessibility'] as const
 type Route = '/' | (typeof WORKSPACE)[number] | (typeof LEGAL_ROUTES)[number]
 // Only "#/..." hashes are routes; plain "#id" hashes are in-page anchors on the landing page.
@@ -47,6 +48,7 @@ export default function App() {
       {(LEGAL_ROUTES as readonly string[]).includes(route) && <Legal doc={route.slice(1) as Doc} />}
       {route === '/tools' && <Tools />}
       {route === '/pricing' && <Pricing />}
+      {route === '/signin' && <SignIn />}
       <aside className="notice">
         <strong>General information only, not tax advice.</strong> Estimates use 2026/27 rates for England, Wales and Northern Ireland
         (Scottish rates differ) and only the figures you enter. Check <a href="https://www.gov.uk/income-tax-rates">GOV.UK</a> or

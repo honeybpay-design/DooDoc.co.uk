@@ -20,6 +20,7 @@ them off, and the legal texts carry an "awaiting final legal review" banner unti
 | Updates | Polls the GOV.UK feeds for HMRC and HM Treasury (Open Government Licence v3.0) | `backend/app/updates/`, `frontend/src/Updates.tsx` |
 | Membership | Stripe Checkout and Customer Portal, signed `doodoc_member` cookie (90 days, sliding), email restore link | `backend/app/billing/`, `backend/app/membership.py`, `frontend/src/Pricing.tsx` |
 | Legal notices | Terms, Privacy, Refunds, Complaints pages; key information and express consent at checkout; confirmation, renewal reminder, cooling-off and end-of-contract emails | `frontend/src/legal/`, `backend/app/billing/notices.py`, `reminders.py`, `docs/legal/` |
+| Sign in | Passwordless: members get a 20-minute link by email (`#/signin`); `POST /v1/billing/signout` forgets the device. No passwords and no accounts for free use | `frontend/src/SignIn.tsx`, `backend/app/billing/api.py` |
 | Ledger (not public) | Tenant-scoped transactions and summary on PostgreSQL with row-level security. Outside `ENVIRONMENT=local` every request is rejected (401) because Entra External ID login is not wired yet | `backend/app/ledger/`, `auth.py`, `models.py`, `backend/migrations/` |
 
 The web app is React 19 + Vite 7 + TypeScript (hash routes such as `#/pricing`); the API is FastAPI and serves the built web
@@ -51,8 +52,8 @@ card `4242 4242 4242 4242`, any future date, any CVC.
 
 ## Tests
 
-    cd backend && ENVIRONMENT=local python -m pytest -q      # 121 tests; they use a fake Stripe and a fake mailer
-    cd frontend && npm test && npx tsc --noEmit              # 46 tests
+    cd backend && ENVIRONMENT=local python -m pytest -q      # 123 tests; they use a fake Stripe and a fake mailer
+    cd frontend && npm test && npx tsc --noEmit              # 50 tests
 
 Nothing in the tests calls Stripe, Azure or a mail server. Real Stripe, SMTP, Front Door and Application Insights behaviour
 has not been exercised end to end yet (see the checklist).
@@ -104,6 +105,7 @@ Three environments (`dev`, `stg`, `prod`), each with its own resource group `rg-
   below set outside Bicep, so read the what-if first and re-run the scripts afterwards. See [INSTALL.md](../INSTALL.md).
 - **Switching things on** (each needs your own credentials; none runs by itself):
   - `infrastructure/scripts/enable_billing.sh <env>`: stores Stripe and SMTP secrets in Key Vault and wires the API
+  - `infrastructure/scripts/enable_custom_domain.sh <env> <host>`: custom host name with a managed certificate, bound to the route and the WAF (prints the DNS records to add; run again once they exist)
   - `infrastructure/scripts/enable_origin_lock.sh <env>`: report mode, waits for proof, then enforce, with automatic rollback
   - `infrastructure/azure/alerts.bicep`: availability, 5xx, slow API, restarts, billing/email/origin failures, and
     (`billingLive=true`) a heartbeat for the reminder job
