@@ -73,7 +73,7 @@ resource route 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = {
   name: 'route-api'
   properties: {
     originGroup: { id: og.id }
-    supportedProtocols: ['Https']
+    supportedProtocols: ['Http', 'Https']
     patternsToMatch: ['/*']
     forwardingProtocol: 'HttpsOnly'
     httpsRedirect: 'Enabled'
