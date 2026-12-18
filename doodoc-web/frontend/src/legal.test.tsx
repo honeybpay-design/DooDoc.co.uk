@@ -56,7 +56,9 @@ describe('legal texts', () => {
     }
   })
   it('give a Data Protection Officer contact, because the ICO registration names one', () => {
-    expect(fill(TEXTS.privacy)).toContain('Data Protection Officer')
+    const text = fill(TEXTS.privacy)
+    expect(text).toContain('Data Protection Officer (DPO)')
+    expect(text).toContain('info@doodoc.co.uk')
   })
   it('promise the same reminder timings the code sends', () => {
     const terms = fill(TEXTS.terms)

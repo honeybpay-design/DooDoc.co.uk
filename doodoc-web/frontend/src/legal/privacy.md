@@ -5,7 +5,7 @@ Version {{version}}. This explains what personal information {{site}} collects, 
 ## Who is responsible
 {{operator}} (company number {{number}}, ICO registration {{ico}}) is the controller. Address: {{address}}. Contact: {{support}}.
 
-**Data Protection Officer:** to reach our Data Protection Officer, email {{support}} with "Data Protection Officer" in the subject line, or write to the address above.
+**Data Protection Officer (DPO):** to contact our Data Protection Officer, email {{info}} and put "Data Protection Officer" in the subject line, or write to the address above.
 
 ## The short version
 - The figures you type into the tax estimate, money tools and invoice tool are used in your browser or only to give you an answer. We do not store them.

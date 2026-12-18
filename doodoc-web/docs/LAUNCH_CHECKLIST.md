@@ -12,7 +12,7 @@ Status key: [x] done and verified, [~] built but not yet exercised for real, [ ]
 - [~] Billing code (Checkout, Portal, webhook, signed cookie) - unit tests use a fake Stripe (121 backend tests pass); on 2026-12-18 the gateway also created real Checkout sessions for all 4 prices against the Stripe test account. Still to do: pay with a test card, webhook on stg. **Eng**
 - [ ] Authorise the Stripe sandbox "DooDoc test" for the CLI (`stripe login`, tick the sandbox) or supply a sandbox restricted key. **You**
 - [ ] Copy products/prices to the sandbox, run `infrastructure/scripts/enable_billing.sh stg`, add the webhook, pay with test cards end to end. **Eng**
-- [ ] Decide launch tiers: Standard only (recommended) or Standard + Pro. Pro currently adds only 2 advanced lessons. **You**
+- [x] Launch tiers decided (2026-12-18): Standard + Pro. All four Stripe prices (standard and pro, monthly and yearly) must exist before `enable_billing.sh`. Pro currently adds only 2 advanced lessons, so keep the Pro description on the Pricing page accurate. **You**
 - [ ] Live: `enable_billing.sh prod` with a live restricted key, webhook in live mode, a small real payment then refund. **You approve, Eng runs**
 - [~] Restoring a membership on a new device/after clearing cookies: email sign-in link is built; still needs SMTP provisioned (e.g. Azure Communication Services) plus SPF/DKIM/DMARC on doodoc.co.uk, and a real send test. Member cookie is now 90 days with sliding renewal. **Eng/You**
 
@@ -24,7 +24,7 @@ Research and the full requirement map are in `docs/legal/LEGAL_REVIEW_BRIEF.md`.
 - [ ] Decide whether DooDoc's personalised estimates are "tax advice" needing AML supervision (HMRC or a professional body) before trading. **You / solicitor**
 - [x] ICO registration ZC178845 confirmed from the owner's certificate (2026-12-18): Honey-B2024 Ltd, same address as the site, registered 21 June 2026. **Renewal due before 20 June 2027** (set a reminder; fee £52, £47 by direct debit). The PayPal record supplied is a pending hold, not a receipt; the certificate is the proof. **You**
 - [ ] Verify the company number 15744305 and registered office on Companies House. **You**
-- [x] The ICO certificate names a Data Protection Officer; the privacy notice now gives a DPO contact route (support email with "Data Protection Officer" in the subject, or post), without naming the person. Optional: create a dedicated dpo@ mailbox and swap it in. **You**
+- [x] The ICO certificate names a Data Protection Officer; the privacy notice now gives a DPO contact route (info@doodoc.co.uk with "Data Protection Officer" in the subject, or post), without naming the person. Optional: create a dedicated dpo@ mailbox and swap it in. **You**
 - [ ] Written internal procedures for complaints and for refunds (who, how, within 14 days). **You**
 - [ ] Tax professional signs off the tax rules and lesson content (rules are `pending`; engine covers sole traders in England/Wales/NI only). **You**
 - [ ] Professional indemnity insurance quote. **You**
