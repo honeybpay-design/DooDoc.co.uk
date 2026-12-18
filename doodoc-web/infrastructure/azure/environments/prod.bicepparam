@@ -9,3 +9,5 @@ param apiPort = 8000
 param enableProbes = true
 // kv-doodoc-prod is held by an old soft-deleted vault (subscription 1), so prod uses a different name
 param keyVaultName = 'kv-doodoc-prod-uks'
+// Only traffic that came through this Front Door (and the WAF) is served
+param frontDoorId = 'dbcbcee6-3c49-4155-8f90-3a35384e54d7'

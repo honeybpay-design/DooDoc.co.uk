@@ -37,3 +37,6 @@ article h2 { font-size:1.25rem; margin-top:1.5rem }
 .card .total { }
 a.brand { display:flex; align-items:center; gap:.6rem; color:#fff; font-size:1.25rem; font-weight:700; text-decoration:none; padding:.25rem 0 }
 a.brand img { border-radius:50% }
+.toggle { display:flex; gap:.5rem; margin:1rem 0 }
+.toggle button { flex:1; margin:0; background:#fff; color:var(--ink); border:2px solid var(--line) }
+.toggle button[aria-pressed="true"] { background:var(--green); color:#fff; border-color:var(--green) }

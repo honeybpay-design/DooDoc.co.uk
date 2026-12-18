@@ -10,13 +10,15 @@ from pydantic import BaseModel, Field
 import os
 
 from .academy.api import router as academy_router
+from .billing.api import router as billing_router
 from .ledger.api import router as ledger_router
 from .ratelimit import RateLimiter, client_ip
 from .tax_engine.sole_trader import calculate
 
-app = FastAPI(title='DooDoc API', version='0.4.0')
+app = FastAPI(title='DooDoc API', version='0.5.0')
 app.include_router(ledger_router)
 app.include_router(academy_router)
+app.include_router(billing_router)
 
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")

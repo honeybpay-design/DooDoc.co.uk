@@ -16,6 +16,8 @@ param keyVaultName string = 'kv-doodoc-${env}'
 param hmrcBaseUrl string = 'https://test-api.service.hmrc.gov.uk'
 
 param hmrcSecretsEnabled bool = false
+@description('Front Door profile id (afd-doodoc-<env> frontDoorId). Leave empty to leave the API directly reachable (dev).')
+param frontDoorId string = ''
 
 var suffix = 'doodoc-${env}'
 var tags = { project: 'doodoc', env: env, owner: 'honeyb2024', managedBy: 'bicep' }
@@ -88,6 +90,7 @@ module apps 'modules/apps.bicep' = {
     maxReplicas: cfg.maxReplicas
     hmrcBaseUrl: hmrcBaseUrl
     hmrcSecretsEnabled: hmrcSecretsEnabled
+    frontDoorId: frontDoorId
     appInsightsConnectionString: monitoring.outputs.appInsightsConnectionString
     kvUri: core.outputs.kvUri
     sbFqdn: core.outputs.sbFqdn

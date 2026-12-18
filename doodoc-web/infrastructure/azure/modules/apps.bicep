@@ -16,6 +16,8 @@ param minReplicas int
 param maxReplicas int
 param hmrcBaseUrl string
 param hmrcSecretsEnabled bool
+@description('Front Door profile id. When set, the API only serves traffic that came through that Front Door (and so the WAF).')
+param frontDoorId string = ''
 param appInsightsConnectionString string
 param kvUri string
 param sbFqdn string
@@ -38,7 +40,7 @@ resource cae 'Microsoft.App/managedEnvironments@2024-03-01' = {
   }
 }
 
-var commonEnv = [
+var baseEnv = [
   { name: 'ENVIRONMENT', value: env }
   { name: 'AZURE_CLIENT_ID', value: uamiClientId }
   { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsightsConnectionString }
@@ -52,6 +54,7 @@ var commonEnv = [
   { name: 'POSTGRES_DB', value: pgDb }
   { name: 'HMRC_BASE_URL', value: hmrcBaseUrl }
 ]
+var commonEnv = concat(baseEnv, empty(frontDoorId) ? [] : [{ name: 'FRONT_DOOR_ID', value: frontDoorId }])
 
 // HMRC credentials come from Key Vault via the app's managed identity (secrets must already exist in the vault).
 var hmrcSecrets = hmrcSecretsEnabled ? [

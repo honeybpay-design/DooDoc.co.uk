@@ -46,7 +46,8 @@ export default function Learn() {
       {locked && (
         <section className="card" role="status">
           <h2>{locked.title}</h2>
-          <p>This lesson is part of <strong>{TIER[locked.tier]}</strong> membership. Membership is opening soon.</p>
+          <p>This lesson is part of <strong>{TIER[locked.tier]}</strong> membership.</p>
+          <p><a href="#/pricing">See membership options →</a></p>
           <button className="link" onClick={() => setLocked(null)}>Close</button>
         </section>
       )}

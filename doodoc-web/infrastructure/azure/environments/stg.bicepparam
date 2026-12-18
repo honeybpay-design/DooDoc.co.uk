@@ -9,3 +9,5 @@ param apiPort = 8000
 param enableProbes = true
 // hmrc-client-id / hmrc-client-secret are stored in this env's Key Vault by infrastructure/scripts/push_hmrc_secrets.sh
 param hmrcSecretsEnabled = true
+// Only traffic that came through this Front Door (and the WAF) is served
+param frontDoorId = '88b6d4b5-07a8-4e9c-a842-f512f72cff65'

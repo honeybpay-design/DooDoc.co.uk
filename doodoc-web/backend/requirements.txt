@@ -3,6 +3,7 @@ uvicorn
 pydantic
 sqlalchemy>=2.0
 alembic
+stripe
 psycopg[binary]
 pytest
 httpx

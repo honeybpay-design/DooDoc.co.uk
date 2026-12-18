@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import Calculator from './Calculator'
 import Learn from './Learn'
+import Pricing from './Pricing'
 import Tools from './Tools'
 
-const PAGES = { '/calculator': 'Tax estimate', '/learn': 'Learn', '/tools': 'Money tools' } as const
+const PAGES = { '/calculator': 'Tax estimate', '/learn': 'Learn', '/tools': 'Money tools', '/pricing': 'Membership' } as const
 type Route = keyof typeof PAGES
 const current = (): Route => (window.location.hash.slice(1) in PAGES ? (window.location.hash.slice(1) as Route) : '/calculator')
 
@@ -25,6 +26,7 @@ export default function App() {
         {route === '/calculator' && <Calculator />}
         {route === '/learn' && <Learn />}
         {route === '/tools' && <Tools />}
+        {route === '/pricing' && <Pricing />}
         <aside className="notice">
           <strong>General information only, not tax advice.</strong> Estimates use 2026/27 rates for England, Wales and Northern Ireland
           (Scottish rates differ) and only the figures you enter. Check <a href="https://www.gov.uk/income-tax-rates">GOV.UK</a> or
