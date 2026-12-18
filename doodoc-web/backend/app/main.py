@@ -2,22 +2,40 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import os
+
+from .academy.api import router as academy_router
 from .ledger.api import router as ledger_router
+from .ratelimit import RateLimiter, client_ip
 from .tax_engine.sole_trader import calculate
 
-app = FastAPI(title='DooDoc API', version='0.3.0')
+app = FastAPI(title='DooDoc API', version='0.4.0')
 app.include_router(ledger_router)
+app.include_router(academy_router)
 
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 
 
+calc_limiter = RateLimiter(limit=30, window_seconds=60)
+
+
+def _limit_calc(request: Request) -> None:
+    calc_limiter.check(client_ip(request))
+
+
 @app.middleware('http')
 async def security_headers(request: Request, call_next):
+    # Optional guard: when FRONT_DOOR_ID is set, only traffic that came through our Front Door (and so
+    # through the WAF) is served. /v1/health stays open for platform probes.
+    fd = os.environ.get('FRONT_DOOR_ID')
+    if fd and request.url.path != '/v1/health' and request.headers.get('x-azure-fdid') != fd:
+        return JSONResponse({'detail': 'Forbidden'}, status_code=403)
     resp = await call_next(request)
     resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
     resp.headers.setdefault('Referrer-Policy', 'no-referrer')
@@ -48,7 +66,7 @@ def health(): return {'status': 'ok'}
 
 
 @app.post('/v1/tax/calculate')
-def tax_calc(r: Req):
+def tax_calc(r: Req, _rl: None = Depends(_limit_calc)):
     """Stateless estimate: nothing from the request is stored."""
     try:
         return _jsonable(calculate(r.revenue, r.expenses, r.tax_year))

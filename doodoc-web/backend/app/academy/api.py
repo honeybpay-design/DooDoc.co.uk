@@ -1,0 +1,28 @@
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from ..membership import get_tier
+from .lessons import LESSONS, REVIEWED, TIER_ORDER
+
+router = APIRouter(prefix="/v1/academy")
+
+
+def _meta(lesson: dict, tier: str) -> dict:
+    return {"slug": lesson["slug"], "title": lesson["title"], "summary": lesson["summary"],
+            "tier": lesson["tier"], "minutes": lesson["minutes"],
+            "locked": TIER_ORDER[lesson["tier"]] > TIER_ORDER[tier]}
+
+
+@router.get("/lessons")
+def list_lessons(request: Request, tier: str = Depends(get_tier)):
+    return {"reviewed": REVIEWED, "your_tier": tier, "lessons": [_meta(x, tier) for x in LESSONS]}
+
+
+@router.get("/lessons/{slug}")
+def get_lesson(slug: str, tier: str = Depends(get_tier)):
+    lesson = next((x for x in LESSONS if x["slug"] == slug), None)
+    if lesson is None:
+        raise HTTPException(404, "Lesson not found")
+    if TIER_ORDER[lesson["tier"]] > TIER_ORDER[tier]:
+        # The body is never sent to members of a lower tier.
+        raise HTTPException(402, {"message": "Membership required", "tier_required": lesson["tier"]})
+    return {**_meta(lesson, tier), "reviewed": REVIEWED, "blocks": lesson["blocks"], "sources": lesson["sources"]}
