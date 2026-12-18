@@ -93,7 +93,7 @@ stages:
               inlineScript: |
                 set -euo pipefail
                 az acr build --subscription $(subscriptionId) -r $(devAcr) \
-                  -t $(imageRepo):$(imageTag) doodoc-web/backend
+                  -t $(imageRepo):$(imageTag) -f doodoc-web/backend/Dockerfile doodoc-web
 
   - stage: DeployDev
     dependsOn: Build

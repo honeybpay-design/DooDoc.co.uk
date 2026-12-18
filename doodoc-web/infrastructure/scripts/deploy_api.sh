@@ -17,7 +17,7 @@ RG=rg-doodoc-$ENVN-uks; APP=ca-doodoc-api-$ENVN; ACR=acrdoodoc$ENVN; IMG=$REPO:$
 if [ "$ENVN" = dev ]; then
   echo "[dev] building $IMG in $DEV_ACR"
   LOG=$(mktemp)
-  (cd "$ROOT/doodoc-web/backend" && az acr build --subscription $SUB -r $DEV_ACR -t "$IMG" . >"$LOG" 2>&1) \
+  (cd "$ROOT/doodoc-web" && az acr build --subscription $SUB -r $DEV_ACR -t "$IMG" -f backend/Dockerfile . >"$LOG" 2>&1) \
     || { tail -40 "$LOG"; rm -f "$LOG"; echo "build failed"; exit 1; }
   rm -f "$LOG"
 else

@@ -5,7 +5,7 @@ steps:
   - id: test
     cmd: python:3.12-slim sh -c "cd /workspace/doodoc-web/backend && pip install -q -r requirements.txt && python -m pytest -q"
   - id: build
-    build: -t $Registry/doodoc-api:{{.Run.Commit}} -f doodoc-web/backend/Dockerfile doodoc-web/backend
+    build: -t $Registry/doodoc-api:{{.Run.Commit}} -f doodoc-web/backend/Dockerfile doodoc-web
   - id: push
     push: ["$Registry/doodoc-api:{{.Run.Commit}}"]
   - id: deploy-dev

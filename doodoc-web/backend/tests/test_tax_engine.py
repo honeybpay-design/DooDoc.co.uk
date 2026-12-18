@@ -14,5 +14,21 @@ def test_expenses_exceed_revenue():
     assert calculate(100, 500)['profit'] == 0
 def test_pending_rules_blocked_in_production():
     with pytest.raises(PermissionError): get_rules('2026/27')
-def test_higher_rate_not_silently_computed():
-    with pytest.raises(NotImplementedError): calculate(100000, 0)
+@pytest.mark.parametrize('profit,income_tax,class4,total', [
+    (60000, '11432.00', '2456.60', '13888.60'),     # higher rate
+    (100000, '27432.00', '3256.60', '30688.60'),    # taper starts
+    (110000, '33432.00', '3456.60', '36888.60'),    # allowance partly withdrawn (7,570)
+    (130000, '44703.00', '3856.60', '48559.60'),    # allowance nil, additional rate
+])
+def test_higher_bands_and_taper_hand_computed(profit, income_tax, class4, total):
+    o = calculate(profit, 0)
+    assert (o['income_tax'], o['class4_ni'], o['total']) == (Decimal(income_tax), Decimal(class4), Decimal(total))
+
+
+def test_monthly_set_aside_and_exclusions_exposed():
+    o = calculate(40000, 10000)
+    assert o['monthly_set_aside'] == Decimal('377.65') and o['exclusions'] and o['assumptions']
+
+
+def test_unknown_tax_year_rejected():
+    with pytest.raises(KeyError): calculate(1, 0, '2030/31')
