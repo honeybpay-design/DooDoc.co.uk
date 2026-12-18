@@ -2,6 +2,22 @@
 
 Status key: [x] done and verified, [~] built but not yet exercised for real, [ ] open. Owner: **You** or **Eng**.
 
+## Where each environment is (checked 2026-12-18)
+| Env | Code | Billing/SMTP | Origin lock | Alerts |
+|---|---|---|---|---|
+| dev | latest `main` (CI deploys every push) | off | off | none |
+| stg | `58b243d` (promoted 2026-12-18, smoke-tested through Front Door; `/docs` off, direct access 403) | off | off | availability, 5xx |
+| prod | `58b243d` (promoted 2026-12-18 with owner approval; smoke-tested through Front Door: `/docs` and `/openapi.json` 404, direct access 403, billing closed) | off | off | availability, 5xx |
+
+## Go-live plan (critical path, in order)
+1. [x] **Prod hygiene** done 2026-12-18: prod now runs the hardened image, so the public site no longer exposes `/docs`. **Eng**
+2. **Legal gate** (longest lead time, start first): solicitor review, AML answer, complaints/refund procedures, tax professional sign-off, PI quote. Nothing is sold until `LEGAL_REVIEWED = true`. **You**
+3. **Email and domain**: doodoc.co.uk to Front Door, SMTP with SPF/DKIM/DMARC. Membership cannot open without email. **You, Eng**
+4. **Stripe on stg**: Terms URL, Customer portal settings, 4 sandbox prices, `enable_billing.sh stg`, webhook, test-card run (buy, cancel, yearly renewal with a test clock). **Eng, You supply keys**
+5. **Hardening on stg**: `enable_origin_lock.sh stg`, deploy `alerts.bicep` (stg), confirm telemetry rows and alert emails. **Eng**
+6. **Go/no-go meeting**: every box above ticked, subscription rules re-checked for commencement (1 January 2027), then `enable_billing.sh prod` with a live key, a small real payment and refund, `enable_origin_lock.sh prod`, `alerts.bicep` with `billingLive=true`. **You approve, Eng runs**
+7. **Launch week**: watch alerts, check the reminder job heartbeat, daily look at Stripe and logs; refund and complaint procedures staffed.
+
 ## Live today (prod, stg, dev)
 - [x] Azure environments, budgets, uptime test + availability/5xx alerts (stg, prod), Front Door with HTTP->HTTPS redirect
 - [x] Public web app: tax estimate (2026/27, England/Wales/NI), 9 lessons with tier locking, 4 money tools

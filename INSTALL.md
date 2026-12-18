@@ -53,7 +53,7 @@ Always review the what-if first. Notes:
   open the firewall temporarily (see `infrastructure/scripts/push_hmrc_secrets.sh`).
 - The prod Key Vault is named `kv-doodoc-prod-uks` because `kv-doodoc-prod` is held by an old soft-deleted vault.
 - Worker and job use placeholder images until their code exists.
-- Not provisioned yet: Entra External ID, Defender, budget alerts, Foundry model deployments.
+- Not provisioned yet: Entra External ID, Defender, Foundry model deployments. Budgets (`budget-doodoc-<env>`) exist in all three resource groups.
 
 ## 4) HMRC credentials in Azure
 

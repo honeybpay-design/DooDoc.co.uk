@@ -32,6 +32,8 @@ PROFILE=afd-doodoc-$E; ENDPOINT=ep-doodoc-$E; ROUTE=route-api; RULESET=rsorigin;
 
 command -v openssl >/dev/null || { echo "openssl is required"; exit 1; }
 command -v curl >/dev/null || { echo "curl is required"; exit 1; }
+# `az afd` lives in the cdn extension; without this, a non-interactive run stops at an install prompt.
+az extension show -n cdn -o none 2>/dev/null || az extension add -n cdn --yes -o none
 
 FD_HOST=$(az afd endpoint show --subscription $SUB -g "$RG" --profile-name $PROFILE --endpoint-name $ENDPOINT --query hostName -o tsv)
 FDID=$(az afd profile show --subscription $SUB -g "$RG" --profile-name $PROFILE --query frontDoorId -o tsv)
