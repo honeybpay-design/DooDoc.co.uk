@@ -331,3 +331,93 @@ body { overflow-wrap:anywhere }
 .keyinfo ul { margin:.25rem 0 0; padding-left:1.2rem }
 .consent { display:flex; gap:.6rem; align-items:flex-start; margin-top:.75rem; font-weight:400 }
 .consent input { min-height:auto; width:1.4rem; height:1.4rem; flex:none; margin-top:.15rem }
+
+/* ============ Design polish (2026-12-18) ============
+   One layer on top of the rules above: tokens, softer cards, clearer controls, side-by-side layouts on wide screens.
+   Colour pairs keep at least WCAG AA contrast; focus rings and 44px targets are untouched. */
+:root { --green-dark:#134a2e; --line:#d5ded8; --radius:14px; --muted:#46544d; --amber:#ffb703;
+  --shadow:0 1px 2px rgba(16,40,28,.06), 0 6px 18px rgba(16,40,28,.07); --shadow-hover:0 2px 4px rgba(16,40,28,.08), 0 12px 28px rgba(16,40,28,.12) }
+body { -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility }
+h1, h2, h3 { line-height:1.2; letter-spacing:-.01em }
+.ws-main h1 { font-size:clamp(1.65rem,3vw,2.2rem); margin:.25rem 0 .5rem }
+.lead { color:var(--muted); max-width:44rem; font-size:1.075rem }
+td, .big, .lp-big, .ws-v, .lp-price { font-variant-numeric:tabular-nums }
+
+/* Surfaces */
+.card, .result, .lesson, .ws-tile, .ws-action, .ws-list li, .upd-item, .lp-card, details, .inv-fs, .inv-sheet, form {
+  border-color:var(--line); border-radius:var(--radius); box-shadow:var(--shadow) }
+.card .card, .card form, details form { box-shadow:none }
+.card { padding:1.25rem 1.4rem; gap:.4rem }
+.card h2 { font-size:1.35rem }
+.notice { border-radius:0 var(--radius) var(--radius) 0 }
+
+/* Controls */
+input:not([type="checkbox"]), select { border-width:1.5px; border-radius:10px; padding:.7rem .85rem; background:#fff }
+input:not([type="checkbox"]):focus-visible, select:focus-visible { border-color:var(--green) }
+button { border-radius:10px; font-size:1rem }
+button:not(.link):not([aria-pressed]):not(.lesson):hover:not(:disabled) { background:var(--green-dark) }
+button:disabled { cursor:not-allowed }
+.btn { border-radius:10px }
+.toggle { max-width:24rem; background:#e3ebe6; padding:.3rem; border-radius:12px; gap:.3rem }
+.toggle button { border:0; background:transparent; border-radius:9px; font-weight:600 }
+.toggle button[aria-pressed="true"] { background:var(--green); color:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25) }
+.toggle button:not([aria-pressed="true"]):hover { background:rgba(255,255,255,.7) }
+
+/* Workspace sidebar */
+.ws-side { background:linear-gradient(180deg,#1b5e3b 0%,#134a2e 100%) }
+.ws-side nav a { transition:background-color .15s ease }
+.ws-side nav a:hover { background:rgba(255,255,255,.1); text-decoration:none }
+.ws-side nav a[aria-current="page"] { background:rgba(255,255,255,.18) }
+.ws-plan { border:1px solid rgba(255,255,255,.14) }
+@media (min-width:64rem) {
+  .ws-side nav a { border-radius:8px }
+  .ws-side nav a[aria-current="page"] { box-shadow:inset 3px 0 0 var(--amber) }
+  .ws-main { max-width:64rem }
+}
+
+/* Tax estimate: form beside the result on wide screens */
+.calc-grid { display:grid; gap:1.25rem; align-items:start; margin-top:1rem }
+.calc-grid > form { margin:0 }
+.calc-grid .card { margin-top:0 }
+.calc-empty { background:transparent; border-style:dashed; box-shadow:none; color:var(--muted) }
+.calc-empty h2 { color:var(--ink); font-size:1.15rem }
+@media (min-width:64rem) {
+  .calc-grid { grid-template-columns:minmax(0,22rem) minmax(0,1fr) }
+  .calc-grid > form { position:sticky; top:1rem }
+}
+.split-wrap { margin:.5rem 0 .75rem }
+.split { display:flex; height:.9rem; border-radius:99px; overflow:hidden; background:#e3ebe6 }
+.split span { display:block; min-width:0; height:100% }
+.split-tax { background:#1b5e3b } .split-ni { background:#b7791f } .split-keep { background:#9cc5ad }
+.split-key { list-style:none; margin:.6rem 0 0; padding:0; display:flex; flex-wrap:wrap; gap:.3rem 1.25rem; font-size:.92rem }
+.dot { display:inline-block; width:.7rem; height:.7rem; border-radius:50%; margin-right:.4rem }
+.dot.tax { background:#1b5e3b } .dot.ni { background:#b7791f } .dot.keep { background:#9cc5ad }
+.big { font-size:clamp(2rem,4vw,2.6rem); line-height:1.1 }
+
+/* Membership: plans side by side, buttons aligned along the bottom */
+.plans { display:grid; gap:1.25rem; grid-template-columns:repeat(auto-fit,minmax(min(24rem,100%),1fr)); align-items:stretch }
+.plans .card { margin-top:0; display:flex; flex-direction:column; border-top:4px solid var(--green) }
+.plans .card ul { flex:0 0 auto }
+.plans .card > button:last-of-type { margin-top:auto }
+.plans .keyinfo { margin:.75rem 0 }
+.plans .big { font-size:2.6rem }
+
+/* Lessons: two columns when there is room, tier shown by the edge colour as well as the badge */
+.lessons { grid-template-columns:repeat(auto-fill,minmax(min(21rem,100%),1fr)); align-items:stretch }
+.lessons > li { display:flex } .lessons > li > .lesson { flex:1 }
+.lesson { border-left:4px solid var(--line) }
+.lesson:has(.badge:not(.standard):not(.pro)) { border-left-color:#7fb596 }
+.lesson:has(.badge.standard) { border-left-color:#5d7bb8 }
+.lesson:has(.badge.pro) { border-left-color:#8e5aac }
+.lesson strong { font-size:1.05rem }
+
+/* Landing: six feature cards as 3 x 2, never 4 + 2 */
+@media (min-width:64rem) { #features .lp-grid { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+@media (min-width:40rem) and (max-width:63.99rem) { #features .lp-grid { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+.lp-card { padding:1.4rem } .lp-card h3 { font-size:1.2rem }
+.lp-head { box-shadow:0 2px 12px rgba(0,0,0,.18) }
+.lp-preview { border-radius:18px }
+@media (prefers-reduced-motion: no-preference) {
+  a.lp-card:hover, .ws-action:hover, .lesson:hover { box-shadow:var(--shadow-hover) }
+}
+.plans .consent { margin-bottom:1rem }

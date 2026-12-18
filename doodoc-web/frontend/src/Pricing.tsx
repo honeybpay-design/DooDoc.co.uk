@@ -58,6 +58,7 @@ export default function Pricing() {
         <button aria-pressed={interval === 'month'} onClick={() => setInterval('month')}>Monthly</button>
         <button aria-pressed={interval === 'year'} onClick={() => setInterval('year')}>Yearly <small>(2 months free)</small></button>
       </div>
+      <div className="plans">
       {(['standard', 'pro'] as Plan[]).map(p => (
         <section key={p} className="card" aria-labelledby={`h-${p}`}>
           <h2 id={`h-${p}`}>{p === 'pro' ? 'Pro' : 'Standard'}</h2>
@@ -77,6 +78,7 @@ export default function Pricing() {
           </button>
         </section>
       ))}
+      </div>
       <div aria-live="polite">{msg && <p role="alert" className="error">{msg}</p>}</div>
       {canRestore && tier === 'free' && (
         <section className="card" aria-labelledby="restore-h">

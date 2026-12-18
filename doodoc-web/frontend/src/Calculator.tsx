@@ -41,6 +41,7 @@ export default function Calculator() {
     <>
       <h1>How much tax should I set aside?</h1>
       <p className="lead">Estimate your 2026/27 Income Tax and Class 4 National Insurance as a sole trader, and see a monthly amount to put aside.</p>
+      <div className="calc-grid">
       <form onSubmit={submit} noValidate>
         <label htmlFor="rev">Business income for the year (£)</label>
         <input id="rev" inputMode="decimal" autoComplete="off" value={revenue} onChange={e => setRevenue(e.target.value)} aria-describedby="rev-h" />
@@ -52,11 +53,18 @@ export default function Calculator() {
       </form>
       <div aria-live="polite">
         {error && <p role="alert" className="error">{error}</p>}
+        {!result && !error && (
+          <section className="card calc-empty">
+            <h2>Your estimate will appear here</h2>
+            <p>Enter your income and expenses, then choose <strong>Estimate my tax</strong>. You will see the total, a monthly amount to put aside, and the working line by line.</p>
+          </section>
+        )}
         {result && (
           <section className="card" aria-labelledby="res-h">
             <h2 id="res-h">Your estimate</h2>
             <p className="big">{gbp(result.monthly_set_aside)} <small>to set aside each month</small></p>
             <p>Estimated total for {result.tax_year}: <strong>{gbp(result.total)}</strong> ({result.effective_rate_percent}% of profit)</p>
+            <Split profit={Number(result.profit)} incomeTax={Number(result.income_tax)} ni={Number(result.class4_ni)} />
             <table><tbody>
               <tr><th scope="row">Profit (income less expenses)</th><td>{gbp(result.profit)}</td></tr>
               <tr><th scope="row">Personal Allowance</th><td>{gbp(result.personal_allowance)}</td></tr>
@@ -74,6 +82,28 @@ export default function Calculator() {
           </section>
         )}
       </div>
+      </div>
     </>
+  )
+}
+
+/** Where the profit goes: a bar for sighted users; the same numbers are in the table below and in this legend. */
+export function Split({ profit, incomeTax, ni }: { profit: number; incomeTax: number; ni: number }) {
+  if (!(profit > 0)) return null
+  const pct = (n: number) => `${Math.max(0, Math.min(100, (n / profit) * 100))}%`
+  const keep = Math.max(profit - incomeTax - ni, 0)
+  return (
+    <div className="split-wrap">
+      <div className="split" aria-hidden="true">
+        <span className="split-tax" style={{ width: pct(incomeTax) }} />
+        <span className="split-ni" style={{ width: pct(ni) }} />
+        <span className="split-keep" style={{ width: pct(keep) }} />
+      </div>
+      <ul className="split-key">
+        <li><i className="dot tax" aria-hidden="true" />Income Tax {gbp(String(incomeTax))}</li>
+        <li><i className="dot ni" aria-hidden="true" />Class 4 NI {gbp(String(ni))}</li>
+        <li><i className="dot keep" aria-hidden="true" />Left after this tax {gbp(String(keep))}</li>
+      </ul>
+    </div>
   )
 }
