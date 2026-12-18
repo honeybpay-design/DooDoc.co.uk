@@ -3,6 +3,9 @@ import os
 import pytest
 
 os.environ.setdefault("ENVIRONMENT", "local")
+os.environ.setdefault("UPDATES_POLL", "0")
+os.environ.setdefault("REMINDERS_POLL", "0")
+os.environ.pop("ORIGIN_SECRET", None)
 
 
 @pytest.fixture()

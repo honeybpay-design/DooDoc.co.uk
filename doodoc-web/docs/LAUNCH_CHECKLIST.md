@@ -9,26 +9,47 @@ Status key: [x] done and verified, [~] built but not yet exercised for real, [ ]
 - [x] Not VAT registered: prices carry no VAT (monitor the GBP 90,000 threshold)
 
 ## To take money
-- [~] Billing code (Checkout, Portal, webhook, signed cookie) - tested with a fake Stripe only. **Eng**
+- [~] Billing code (Checkout, Portal, webhook, signed cookie) - unit tests use a fake Stripe (121 backend tests pass); on 2026-12-18 the gateway also created real Checkout sessions for all 4 prices against the Stripe test account. Still to do: pay with a test card, webhook on stg. **Eng**
 - [ ] Authorise the Stripe sandbox "DooDoc test" for the CLI (`stripe login`, tick the sandbox) or supply a sandbox restricted key. **You**
 - [ ] Copy products/prices to the sandbox, run `infrastructure/scripts/enable_billing.sh stg`, add the webhook, pay with test cards end to end. **Eng**
 - [ ] Decide launch tiers: Standard only (recommended) or Standard + Pro. Pro currently adds only 2 advanced lessons. **You**
 - [ ] Live: `enable_billing.sh prod` with a live restricted key, webhook in live mode, a small real payment then refund. **You approve, Eng runs**
-- [ ] Restoring a membership on a new device/after clearing cookies (needs email sign-in link). **Eng**
+- [~] Restoring a membership on a new device/after clearing cookies: email sign-in link is built; still needs SMTP provisioned (e.g. Azure Communication Services) plus SPF/DKIM/DMARC on doodoc.co.uk, and a real send test. Member cookie is now 90 days with sliding renewal. **Eng/You**
 
 ## To launch legally
-- [ ] Company details, support email, complaints process in the legal drafts (`docs/legal`). **You**
-- [ ] Solicitor review of Terms, Privacy Notice, Refund policy; then publish them on the site and link them in Stripe Checkout (`TERMS_URL`). **You**
-- [ ] ICO registration and data protection fee. **You**
+Research and the full requirement map are in `docs/legal/LEGAL_REVIEW_BRIEF.md`. The UK subscription rules (DMCC Act) apply to contracts made from **1 January 2027**, so they apply from the first sale.
+- [x] Terms, Privacy, Refunds and Complaints written and published on the site (`frontend/src/legal/`), each with a version; consent, key information and confirmation built into checkout (2026-12-18)
+- [x] Notices built: consent confirmation, renewal reminders, yearly cooling-off notice, end-of-contract notice (`backend/app/billing/notices.py`, `reminders.py`)
+- [ ] Solicitor reviews the four texts and the checkout flow (questions in section 3 of the brief), then set `LEGAL_REVIEWED = true` in `frontend/src/plans.ts`. **You**
+- [ ] Decide whether DooDoc's personalised estimates are "tax advice" needing AML supervision (HMRC or a professional body) before trading. **You / solicitor**
+- [x] ICO registration ZC178845 confirmed from the owner's certificate (2026-12-18): Honey-B2024 Ltd, same address as the site, registered 21 June 2026. **Renewal due before 20 June 2027** (set a reminder; fee £52, £47 by direct debit). The PayPal record supplied is a pending hold, not a receipt; the certificate is the proof. **You**
+- [ ] Verify the company number 15744305 and registered office on Companies House. **You**
+- [x] The ICO certificate names a Data Protection Officer; the privacy notice now gives a DPO contact route (support email with "Data Protection Officer" in the subject, or post), without naming the person. Optional: create a dedicated dpo@ mailbox and swap it in. **You**
+- [ ] Written internal procedures for complaints and for refunds (who, how, within 14 days). **You**
 - [ ] Tax professional signs off the tax rules and lesson content (rules are `pending`; engine covers sole traders in England/Wales/NI only). **You**
 - [ ] Professional indemnity insurance quote. **You**
+- [ ] Immediately before launch, re-check that the subscription rules have commenced and read the final guidance again. **You / Eng**
+
+## Stripe and email set-up for the legal flow
+- [ ] SMTP provider provisioned (for example Azure Communication Services), SPF/DKIM/DMARC on doodoc.co.uk, one real test of the confirmation email. Membership stays closed until SMTP works. **You, Eng**
+- [ ] Stripe Public details: Terms of service URL set, in test and live mode. **You**
+- [ ] Stripe Customer portal: allow cancelling the subscription, "cancel at end of period", no mandatory cancellation survey; add the plan switch for Standard/Pro if wanted; return link to the site. **You**
+- [ ] Stripe webhook events: `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. The first three send legal notices. **Eng**
+- [ ] Stripe email receipts switched on (Settings, Customer emails). **You**
+- [ ] Test end to end on stg with test cards: buy (see consent and confirmation email), end membership (end notice), simulate a yearly renewal with a test clock (reminders, cooling-off notice), refund a renewal cooling-off cancellation by hand. **Eng**
+- [~] Reminders run inside the API (`REMINDERS_POLL=0` turns them off). Alerts for `renewal reminders ... FAILED`, `notice email failed` and a 12-hour silence of the reminder job are in `infrastructure/azure/alerts.bicep`; deploy it with `billingLive=true` when billing goes live. **Eng**
+- [ ] Do not offer free trials or introductory discounts until the reminder code handles them. **Eng**
 
 ## Domain and edge
 - [ ] Register/point doodoc.co.uk (DNS to Front Door, custom domain + managed certificate), then set `PUBLIC_BASE_URL`. **You (DNS), Eng**
 - [ ] Decide on WAF Premium (GBP 251.63/month per profile, irreversible, needed for managed OWASP rules). Recommended before storing user data. **You**
-- [ ] Apply Bicep for prod carefully (resets the PostgreSQL admin password). Live settings already match `frontDoorId`. **Eng**
+- [ ] Apply Bicep for prod carefully. It resets the PostgreSQL admin password, and it drops anything set outside Bicep that is not in the template: the billing secrets/env that `enable_billing.sh` wrote, and (unless `ORIGIN_SECRET`/`ORIGIN_LOCK` are exported) the origin lock. Re-run both scripts after any apply. Live settings already match `frontDoorId`. **Eng**
+- [~] Origin lock (second secret header from Front Door, so the container address alone cannot skip the WAF): code and Bicep done and tested. Roll out per environment with `infrastructure/scripts/enable_origin_lock.sh <env>` (report mode, waits for proof, then enforce, auto-rollback). Start with stg. Not yet run against Azure. **Eng**
 
 ## Operations
+- [x] Hardening (2026-12-18): Stripe calls time out at 5 s with circuit breaker and stale-if-error; failures are logged; API docs off outside `ENVIRONMENT=local`; unset `ENVIRONMENT` fails closed; `no-store` on all `/v1` responses, long cache on hashed assets, gzip; second subscription blocked; dependencies pinned (`requirements.txt`, tests in `requirements-dev.txt`)
+- [~] Application telemetry built (azure-monitor-opentelemetry; starts only when `APPLICATIONINSIGHTS_CONNECTION_STRING` is set and not local; health, Stripe-return and restore URLs excluded, outgoing HTTP calls not collected, `token=` and `session_id=` masked in server logs). Alerts added to `alerts.bicep`: slow API, container restarts, Stripe/email/reminder/origin failures, reminder heartbeat. Deploy: `az deployment group create -g rg-doodoc-<env>-uks -f infrastructure/azure/alerts.bicep -p env=<env> contactEmail=... healthUrl=... billingLive=<true|false>`, then check one real telemetry row arrives in Application Insights (Logs, `traces`). Not yet exercised on Azure. **Eng**
+- [ ] Build the Docker image once end to end (Docker was not available when the pinned requirements were introduced; tests ran on Python 3.12). **Eng**
 - [ ] CI/CD on Azure: run `setup_acr_task.sh` (needs `GITHUB_PAT` in `.env.ci`). **You**
 - [ ] Confirm alert emails arrive (check the owner mailbox for the action group confirmation). **You**
 - [ ] Database migration job + RLS test on PostgreSQL 16 (only needed once user data is stored). **Eng**

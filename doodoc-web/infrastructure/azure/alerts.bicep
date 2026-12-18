@@ -8,6 +8,8 @@ param location string = 'uksouth'
 param contactEmail string
 @description('Public URL the availability test calls, normally the Front Door /v1/health endpoint.')
 param healthUrl string
+@description('Set true once Stripe billing is live. Turns on the check that the daily renewal-reminder job is still running (a missed reminder is a legal breach, not just a bug).')
+param billingLive bool = false
 
 var tags = { project: 'doodoc', env: env, owner: 'honeyb2024', managedBy: 'bicep' }
 
@@ -92,5 +94,136 @@ resource errors 'Microsoft.Insights/metricAlerts@2018-03-01' = {
       ]
     }
     actions: [{ actionGroupId: ag.id }]
+  }
+}
+
+// ---- Application-level alerts (need the API to send telemetry: APPLICATIONINSIGHTS_CONNECTION_STRING) ----
+
+// Slow API. Average over 15 minutes; /v1/health, Stripe return and restore URLs are excluded from telemetry.
+resource latency 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: 'alert-doodoc-${env}-api-latency'
+  location: 'global'
+  tags: tags
+  properties: {
+    description: 'DooDoc ${env} API average response time above 2 seconds for 15 minutes'
+    severity: 3
+    enabled: true
+    scopes: [appi.id]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          name: 'avgDuration'
+          metricName: 'requests/duration'
+          metricNamespace: 'microsoft.insights/components'
+          operator: 'GreaterThan'
+          threshold: 2000
+          timeAggregation: 'Average'
+          criterionType: 'StaticThresholdCriterion'
+        }
+      ]
+    }
+    actions: [{ actionGroupId: ag.id }]
+  }
+}
+
+// Crash loops or repeated restarts of the API container.
+resource restarts 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: 'alert-doodoc-${env}-api-restarts'
+  location: 'global'
+  tags: tags
+  properties: {
+    description: 'DooDoc ${env} API container restarted more than twice in 15 minutes'
+    severity: 2
+    enabled: true
+    scopes: [api.id]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          name: 'restartCount'
+          metricName: 'RestartCount'
+          metricNamespace: 'Microsoft.App/containerapps'
+          operator: 'GreaterThan'
+          threshold: 2
+          timeAggregation: 'Total'
+          criterionType: 'StaticThresholdCriterion'
+        }
+      ]
+    }
+    actions: [{ actionGroupId: ag.id }]
+  }
+}
+
+// Business-critical failures the API logs at WARNING or ERROR (severityLevel >= 2): Stripe unreachable, webhook
+// signature rejected, legal notice or reminder emails that did not go out, requests rejected by the origin lock.
+// The messages never contain email addresses or tokens.
+resource appFailures 'Microsoft.Insights/scheduledQueryRules@2022-06-15' = {
+  name: 'alert-doodoc-${env}-app-failures'
+  location: location
+  tags: tags
+  properties: {
+    displayName: 'DooDoc ${env} billing, email or origin failures'
+    description: 'The API logged a Stripe, email, reminder or origin-lock failure in the last 15 minutes'
+    severity: 2
+    enabled: true
+    scopes: [appi.id]
+    evaluationFrequency: 'PT15M'
+    windowSize: 'PT15M'
+    criteria: {
+      allOf: [
+        {
+          query: '''
+traces
+| where severityLevel >= 2
+| where message has_any ("Stripe tier lookup failed", "Stripe webhook rejected", "email failed", "could not be sent", "renewal reminder failed", "FAILED", "request rejected: origin", "notice for Stripe event failed")
+'''
+          timeAggregation: 'Count'
+          operator: 'GreaterThan'
+          threshold: 0
+          failingPeriods: { numberOfEvaluationPeriods: 1, minFailingPeriodsToAlert: 1 }
+        }
+      ]
+    }
+    autoMitigate: true
+    actions: { actionGroups: [ag.id] }
+  }
+}
+
+// Heartbeat: the in-process reminder job logs "renewal reminders: N checked, N sent" on every pass (every 6 hours by
+// default). Silence for 12 hours means the job is dead or stuck, so renewal reminders would silently stop.
+// Only meaningful once billing is live, so it is off by default.
+resource reminderHeartbeat 'Microsoft.Insights/scheduledQueryRules@2022-06-15' = if (billingLive) {
+  name: 'alert-doodoc-${env}-reminder-heartbeat'
+  location: location
+  tags: tags
+  properties: {
+    displayName: 'DooDoc ${env} renewal reminder job silent'
+    description: 'No "renewal reminders:" log line for 12 hours. Check the API container and REMINDERS_POLL.'
+    severity: 2
+    enabled: true
+    scopes: [appi.id]
+    evaluationFrequency: 'PT1H'
+    windowSize: 'PT12H'
+    criteria: {
+      allOf: [
+        {
+          query: '''
+traces
+| where message startswith "renewal reminders:"
+'''
+          timeAggregation: 'Count'
+          operator: 'LessThan'
+          threshold: 1
+          failingPeriods: { numberOfEvaluationPeriods: 1, minFailingPeriodsToAlert: 1 }
+        }
+      ]
+    }
+    autoMitigate: true
+    actions: { actionGroups: [ag.id] }
   }
 }

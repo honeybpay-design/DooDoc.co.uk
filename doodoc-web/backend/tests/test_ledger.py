@@ -79,3 +79,22 @@ def test_fails_closed_without_tenant_or_outside_local(client, monkeypatch):
     assert client.get("/v1/transactions", headers=A).status_code == 401
     assert client.post("/v1/transactions", headers={**A, "Idempotency-Key": "k" * 10},
                        json={"occurred_on": "2026-07-01", "kind": "income", "amount": "1"}).status_code == 401
+
+
+def test_unset_environment_fails_closed_like_production(client, monkeypatch):
+    """Dev shortcuts (trusting X-Dev-Tenant) need ENVIRONMENT=local to be set explicitly."""
+    monkeypatch.delenv("ENVIRONMENT")
+    assert client.get("/v1/transactions", headers=A).status_code == 401
+    monkeypatch.setenv("ENVIRONMENT", "Local")  # near-miss spelling is not "local" either
+    assert client.get("/v1/transactions", headers=A).status_code == 401
+
+
+def test_no_database_url_outside_explicit_local_is_an_error(monkeypatch):
+    import pytest
+    from app.config import get_settings
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    with pytest.raises(RuntimeError):
+        get_settings()
+    monkeypatch.setenv("ENVIRONMENT", "local")
+    assert get_settings().database_url.startswith("sqlite")

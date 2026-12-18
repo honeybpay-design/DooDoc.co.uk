@@ -147,3 +147,9 @@ LESSONS = [
 ]
 
 TIER_ORDER = {"free": 0, "standard": 1, "pro": 2}
+
+# Tax-To-Grow knowledge room (free articles, separate track).
+from .tax_to_grow import TAX_TO_GROW  # noqa: E402
+
+LESSONS.extend(TAX_TO_GROW)
+

@@ -21,9 +21,10 @@ to the "Hello World" API (Example category). Never commit `.env`; quote any valu
 
     cd doodoc-web/backend
     python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
-    pip install -r requirements.txt
+    pip install -r requirements-dev.txt                # requirements.txt is the pinned runtime set
+    export ENVIRONMENT=local                           # required: any other value (or unset) fails closed
     pytest -q                                          # tax engine + API tests
-    uvicorn app.main:app --reload                      # http://127.0.0.1:8000/docs
+    uvicorn app.main:app --reload                      # http://127.0.0.1:8000/docs (docs are off outside local)
 
 Try it: `POST /v1/tax/calculate` with `{"revenue":40000,"expenses":10000}` returns a total of 4531.80.
 Tax rates in the code are illustrative; they must be approved by a tax expert before real use.
@@ -83,6 +84,10 @@ Webhooks = Read and write. The task identity `id-doodoc-ci-dev` has Contributor 
 
 An Azure DevOps variant exists in `doodoc-web/pipelines/azure-pipelines.yml` (needs an organization, a project,
 the `sc-doodoc-azure` service connection and approval checks on the stg/prod environments). It is not in use.
+
+## Operations notes
+- Telemetry starts only when `APPLICATIONINSIGHTS_CONNECTION_STRING` is set and `ENVIRONMENT` is not `local`. Alerts: `doodoc-web/infrastructure/azure/alerts.bicep` (deployed separately).
+- Origin lock (API only serves traffic that came through Front Door): `doodoc-web/infrastructure/scripts/enable_origin_lock.sh <env>`; env vars `ORIGIN_SECRET`, `ORIGIN_LOCK=off|report|enforce`. A Bicep apply drops what the lock and billing scripts set outside Bicep, so re-run them afterwards.
 
 ## Cautions
 - Git stores code only; runtime, workers and CI/CD run on Azure.

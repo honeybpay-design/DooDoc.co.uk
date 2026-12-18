@@ -11,3 +11,7 @@ param enableProbes = true
 param keyVaultName = 'kv-doodoc-prod-uks'
 // Only traffic that came through this Front Door (and the WAF) is served
 param frontDoorId = 'dbcbcee6-3c49-4155-8f90-3a35384e54d7'
+// Origin lock (see backend/app/origin.py and docs/LAUNCH_CHECKLIST.md). Roll out in order: off -> report -> enforce.
+// A later apply without these variables switches the lock off on both Front Door and the API together.
+param originLock = readEnvironmentVariable('ORIGIN_LOCK', 'off')
+param originSecret = readEnvironmentVariable('ORIGIN_SECRET', '')

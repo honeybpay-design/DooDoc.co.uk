@@ -1,13 +1,13 @@
-# Legal documents: DRAFTS for solicitor review
+# Legal documents
 
-Not published and not legal advice. Do not put these on the live site until a qualified UK solicitor has reviewed
-them and every `[TO COMPLETE]` is filled in.
+The live texts are in **`frontend/src/legal/`** (`terms.md`, `privacy.md`, `refunds.md`, `complaints.md`). They are rendered
+on the site (`#/terms`, `#/privacy`, `#/refunds`, `#/complaints`), so there is one source of truth. Company details and prices
+are filled in from `frontend/src/company.ts` and `frontend/src/plans.ts`; a test fails if a placeholder is left or a price drifts.
 
-Open items before charging customers:
-- [ ] Company details: registered name, company number, registered office, contact email, VAT number (if registered)
-- [x] VAT: not registered (confirmed by the owner 2026-12-18). Prices of £7 / £14 (£70 / £140) carry no VAT. Do not enable Stripe Tax. Monitor taxable turnover against the £90,000 registration threshold (GOV.UK) and re-price/re-word Terms before registering
-- [ ] ICO registration and data protection fee (processing customer email addresses)
-- [ ] Solicitor review of Terms, Privacy Notice and Refund policy (Consumer Rights Act 2015, Consumer Contracts Regulations 2013)
-- [ ] Decide whether the service is "general information" only; confirm no FCA/tax-agent perimeter issue (blueprint section 25)
-- [ ] Professional indemnity insurance quote
-- [ ] Support email address and complaints process
+- **`LEGAL_REVIEW_BRIEF.md`** is what to give a solicitor: the rules we built to, how each is met, the decisions made on your
+  behalf, and the questions only a lawyer can answer.
+- **Status: not yet reviewed by a solicitor.** While `LEGAL_REVIEWED` in `frontend/src/plans.ts` is `false`, each legal page
+  shows an "awaiting final legal review" banner. Set it to `true` only after sign-off, and bump `LEGAL_VERSION` (in `plans.ts`
+  and `backend/app/billing/notices.py`, a test keeps them equal) whenever a text changes, because the version is recorded
+  with every purchase.
+- The earlier drafts (`TERMS.md`, `PRIVACY.md`, `REFUNDS.md`) were replaced by these.

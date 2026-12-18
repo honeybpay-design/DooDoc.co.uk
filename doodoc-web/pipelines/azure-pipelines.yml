@@ -35,7 +35,7 @@ stages:
           - task: UsePythonVersion@0
             inputs: { versionSpec: '3.12' }
           - script: |
-              python -m pip install -r doodoc-web/backend/requirements.txt
+              python -m pip install -r doodoc-web/backend/requirements-dev.txt
               cd doodoc-web/backend && python -m pytest -q --junitxml=$(Build.ArtifactStagingDirectory)/backend.xml
             displayName: backend tests
           - script: |

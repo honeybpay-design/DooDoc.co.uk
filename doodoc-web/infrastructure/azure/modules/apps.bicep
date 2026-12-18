@@ -18,6 +18,9 @@ param hmrcBaseUrl string
 param hmrcSecretsEnabled bool
 @description('Front Door profile id. When set, the API only serves traffic that came through that Front Door (and so the WAF).')
 param frontDoorId string = ''
+param originLock string = 'off'
+@secure()
+param originSecret string = ''
 param appInsightsConnectionString string
 param kvUri string
 param sbFqdn string
@@ -56,6 +59,15 @@ var baseEnv = [
 ]
 var commonEnv = concat(baseEnv, empty(frontDoorId) ? [] : [{ name: 'FRONT_DOOR_ID', value: frontDoorId }])
 
+// Origin lock: the secret is a container app secret, never an env value in plain text. The mode says whether the API
+// only reports (report) or rejects (enforce). Only the API app gets it; the worker and job are not internet-facing.
+var lockOn = originLock != 'off' && !empty(originSecret)
+var originSecrets = lockOn ? [{ name: 'origin-secret', value: originSecret }] : []
+var originEnv = lockOn ? [
+  { name: 'ORIGIN_SECRET', secretRef: 'origin-secret' }
+  { name: 'ORIGIN_LOCK', value: originLock }
+] : []
+
 // HMRC credentials come from Key Vault via the app's managed identity (secrets must already exist in the vault).
 var hmrcSecrets = hmrcSecretsEnabled ? [
   { name: 'hmrc-client-id', keyVaultUrl: '${kvUri}secrets/hmrc-client-id', identity: uamiId }
@@ -80,7 +92,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
     configuration: {
       activeRevisionsMode: 'Single'
       registries: registries
-      secrets: hmrcSecrets
+      secrets: concat(hmrcSecrets, originSecrets)
       ingress: { external: true, targetPort: apiPort, transport: 'auto', allowInsecure: false }
     }
     template: {
@@ -89,7 +101,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'api'
           image: apiImage
           resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: concat(commonEnv, hmrcEnv)
+          env: concat(commonEnv, hmrcEnv, originEnv)
           probes: enableProbes ? [
             { type: 'Liveness', httpGet: { path: '/v1/health', port: apiPort }, periodSeconds: 30 }
             { type: 'Readiness', httpGet: { path: '/v1/health', port: apiPort }, periodSeconds: 10 }

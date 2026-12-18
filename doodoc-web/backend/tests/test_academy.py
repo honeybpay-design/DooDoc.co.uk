@@ -47,3 +47,29 @@ def test_every_lesson_is_complete():
     for x in LESSONS:
         assert x['tier'] in TIER_ORDER and x['blocks'] and x['sources']
         assert all(s['url'].startswith('https://') for s in x['sources'])
+
+
+def test_tax_to_grow_track_is_free_and_grouped():
+    d = c.get('/v1/academy/lessons', params={'track': 'tax-to-grow'}).json()['lessons']
+    assert len(d) >= 8 and all(x['track'] == 'tax-to-grow' and x['tier'] == 'free' and not x['locked'] for x in d)
+    assert {x['group'] for x in d} == {'UK tax made simple', 'Tax refunds and your rights'}
+
+
+def test_core_track_excludes_tax_to_grow_and_unfiltered_has_both():
+    core = {x['slug'] for x in c.get('/v1/academy/lessons', params={'track': 'core'}).json()['lessons']}
+    allx = {x['slug'] for x in c.get('/v1/academy/lessons').json()['lessons']}
+    assert 'uk-tax-in-plain-english' not in core and 'sole-trader-tax-basics' in core and core < allx
+    assert len(core) == 9
+
+
+def test_tax_to_grow_article_readable_by_visitors_with_sources():
+    d = c.get('/v1/academy/lessons/your-rights-and-deadlines').json()
+    assert d['blocks'] and d['sources'] and d['reviewed']
+    text = str(d['blocks'])
+    assert '4 years' in text and '30 days' in text
+
+
+def test_tax_to_grow_articles_carry_the_not_advice_note():
+    for x in LESSONS:
+        if x.get('track') == 'tax-to-grow':
+            assert any('not tax, legal or financial advice' in b.get('text', '') for b in x['blocks']), x['slug']

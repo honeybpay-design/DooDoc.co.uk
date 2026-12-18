@@ -2,6 +2,11 @@ param suffix string
 param env string
 param tags object
 param apiFqdn string
+param originLock string = 'off'
+@secure()
+param originSecret string = ''
+
+var lockOn = originLock != 'off' && !empty(originSecret)
 
 resource waf 'Microsoft.Network/FrontDoorWebApplicationFirewallPolicies@2024-02-01' = {
   name: 'wafdoodoc${env}'
@@ -68,11 +73,33 @@ resource origin 'Microsoft.Cdn/profiles/originGroups/origins@2024-02-01' = {
   }
 }
 
+// Adds the secret header to every request Front Door forwards to the API (see backend/app/origin.py).
+// Names match infrastructure/scripts/enable_origin_lock.sh so the script and this template describe the same resources.
+resource ruleSet 'Microsoft.Cdn/profiles/ruleSets@2024-02-01' = if (lockOn) {
+  parent: afd
+  name: 'rsorigin'
+}
+
+resource addOriginHeader 'Microsoft.Cdn/profiles/ruleSets/rules@2024-02-01' = if (lockOn) {
+  parent: ruleSet
+  name: 'AddOriginVerify'
+  properties: {
+    order: 1
+    actions: [
+      {
+        name: 'ModifyRequestHeader'
+        parameters: { typeName: 'DeliveryRuleHeaderActionParameters', headerAction: 'Overwrite', headerName: 'X-Origin-Verify', value: originSecret }
+      }
+    ]
+  }
+}
+
 resource route 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = {
   parent: endpoint
   name: 'route-api'
   properties: {
     originGroup: { id: og.id }
+    ruleSets: lockOn ? [{ id: ruleSet.id }] : []
     supportedProtocols: ['Http', 'Https']
     patternsToMatch: ['/*']
     forwardingProtocol: 'HttpsOnly'
@@ -80,7 +107,7 @@ resource route 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = {
     linkToDefaultDomain: 'Enabled'
     enabledState: 'Enabled'
   }
-  dependsOn: [origin]
+  dependsOn: [origin, addOriginHeader]
 }
 
 resource secPolicy 'Microsoft.Cdn/profiles/securityPolicies@2024-02-01' = {

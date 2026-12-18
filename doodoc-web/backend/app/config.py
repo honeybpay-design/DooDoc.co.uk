@@ -14,16 +14,20 @@ class Settings:
 
 
 def get_settings() -> Settings:
-    env = os.environ.get("ENVIRONMENT", "local")
+    env = os.environ.get("ENVIRONMENT", "")
     url = os.environ.get("DATABASE_URL")
     if not url:
         if env != "local":
-            # Never fall back to a throwaway database outside local development.
-            raise RuntimeError("DATABASE_URL must be set when ENVIRONMENT != local")
+            # Never fall back to a throwaway database unless local development was asked for explicitly.
+            raise RuntimeError("DATABASE_URL must be set unless ENVIRONMENT=local")
         url = "sqlite:///./doodoc_local.db"
     return Settings(environment=env, database_url=url)
 
 
 def is_local_environment() -> bool:
-    """Reads ENVIRONMENT only, so auth gating works even when no database is configured."""
-    return os.environ.get("ENVIRONMENT", "local") == "local"
+    """Reads ENVIRONMENT only, so auth gating works even when no database is configured.
+
+    Fails closed: development shortcuts (trusting X-Dev-Tenant, API docs, SQLite) need ENVIRONMENT=local to be
+    set explicitly. An unset or misspelled value is treated as production.
+    """
+    return os.environ.get("ENVIRONMENT", "") == "local"

@@ -9,12 +9,14 @@ router = APIRouter(prefix="/v1/academy")
 def _meta(lesson: dict, tier: str) -> dict:
     return {"slug": lesson["slug"], "title": lesson["title"], "summary": lesson["summary"],
             "tier": lesson["tier"], "minutes": lesson["minutes"],
+            "track": lesson.get("track", "core"), "group": lesson.get("group"),
             "locked": TIER_ORDER[lesson["tier"]] > TIER_ORDER[tier]}
 
 
 @router.get("/lessons")
-def list_lessons(request: Request, tier: str = Depends(get_tier)):
-    return {"reviewed": REVIEWED, "your_tier": tier, "lessons": [_meta(x, tier) for x in LESSONS]}
+def list_lessons(request: Request, track: str | None = None, tier: str = Depends(get_tier)):
+    items = [x for x in LESSONS if track is None or x.get("track", "core") == track]
+    return {"reviewed": REVIEWED, "your_tier": tier, "lessons": [_meta(x, tier) for x in items]}
 
 
 @router.get("/lessons/{slug}")

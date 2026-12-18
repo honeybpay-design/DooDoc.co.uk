@@ -1,8 +1,10 @@
+from contextlib import asynccontextmanager
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -10,15 +12,37 @@ from pydantic import BaseModel, Field
 import os
 
 from .academy.api import router as academy_router
+from . import logsafe, membership, origin, telemetry
+from .billing import reminders
 from .billing.api import router as billing_router
+from .config import is_local_environment
 from .ledger.api import router as ledger_router
 from .ratelimit import RateLimiter, client_ip
+from .updates import worker as updates_worker
+from .updates.api import router as updates_router
 from .tax_engine.sole_trader import calculate
 
-app = FastAPI(title='DooDoc API', version='0.5.0')
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    logsafe.install()  # after uvicorn has set up its loggers
+    tasks = [updates_worker.start(),  # polls GOV.UK for new announcements; None when UPDATES_POLL=0
+             reminders.start(membership.get_gateway)]  # renewal reminders; idle unless billing and email are configured
+    yield
+    for task in tasks:
+        if task:
+            task.cancel()
+
+
+# Interactive API docs and the OpenAPI schema (which lists every route, including unfinished ones) are for local
+# development only. They also load scripts from a CDN, which our CSP does not allow.
+telemetry.configure()  # must run before the FastAPI app is created so requests are instrumented
+_docs = {} if is_local_environment() else {'docs_url': None, 'redoc_url': None, 'openapi_url': None}
+app = FastAPI(title='DooDoc API', version='0.6.0', lifespan=lifespan, **_docs)
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.include_router(ledger_router)
 app.include_router(academy_router)
 app.include_router(billing_router)
+app.include_router(updates_router)
 
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
@@ -38,10 +62,27 @@ async def security_headers(request: Request, call_next):
     fd = os.environ.get('FRONT_DOOR_ID')
     if fd and request.url.path != '/v1/health' and request.headers.get('x-azure-fdid') != fd:
         return JSONResponse({'detail': 'Forbidden'}, status_code=403)
+    # Origin lock: see app/origin.py. Off unless ORIGIN_SECRET is set.
+    lock = origin.check(request.headers)
+    if lock is not None and lock != 'ok' and origin.enforcing() and request.url.path != '/v1/health':
+        origin.warn_rejected(lock)
+        return JSONResponse({'detail': 'Forbidden'}, status_code=403)
     resp = await call_next(request)
+    if lock is not None and not origin.enforcing():
+        resp.headers['X-Origin-Check'] = lock  # report mode: lets a rollout see that Front Door adds the header
     resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
     resp.headers.setdefault('Referrer-Policy', 'no-referrer')
     resp.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
+    resp.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()')
+    path = request.url.path
+    if path.startswith('/v1'):
+        # Answers depend on who is asking (membership cookie) and must never sit in a shared cache, such as
+        # Front Door, where a paid lesson could be served to a free visitor.
+        resp.headers.setdefault('Cache-Control', 'no-store')
+    elif path.startswith('/assets/'):
+        resp.headers.setdefault('Cache-Control', 'public, max-age=31536000, immutable')  # content-hashed file names
+    else:
+        resp.headers.setdefault('Cache-Control', 'no-cache')  # index.html etc.: always revalidate
     if not request.url.path.startswith(('/docs', '/redoc', '/openapi')):
         resp.headers.setdefault('Content-Security-Policy', CSP)
     return resp

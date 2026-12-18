@@ -18,6 +18,12 @@ param hmrcBaseUrl string = 'https://test-api.service.hmrc.gov.uk'
 param hmrcSecretsEnabled bool = false
 @description('Front Door profile id (afd-doodoc-<env> frontDoorId). Leave empty to leave the API directly reachable (dev).')
 param frontDoorId string = ''
+@allowed(['off', 'report', 'enforce'])
+@description('Origin lock (backend/app/origin.py). off: nothing. report: Front Door adds the secret header and the API only reports whether it saw it. enforce: the API rejects requests without it. Roll out off -> report -> enforce.')
+param originLock string = 'off'
+@secure()
+@description('Shared secret that Front Door adds as X-Origin-Verify and the API checks. Required unless originLock is off.')
+param originSecret string = ''
 
 var suffix = 'doodoc-${env}'
 var tags = { project: 'doodoc', env: env, owner: 'honeyb2024', managedBy: 'bicep' }
@@ -91,6 +97,8 @@ module apps 'modules/apps.bicep' = {
     hmrcBaseUrl: hmrcBaseUrl
     hmrcSecretsEnabled: hmrcSecretsEnabled
     frontDoorId: frontDoorId
+    originLock: originLock
+    originSecret: originSecret
     appInsightsConnectionString: monitoring.outputs.appInsightsConnectionString
     kvUri: core.outputs.kvUri
     sbFqdn: core.outputs.sbFqdn
@@ -105,7 +113,7 @@ module apps 'modules/apps.bicep' = {
 
 module edge 'modules/edge.bicep' = {
   name: 'edge'
-  params: { suffix: suffix, env: env, tags: tags, apiFqdn: apps.outputs.apiFqdn }
+  params: { suffix: suffix, env: env, tags: tags, apiFqdn: apps.outputs.apiFqdn, originLock: originLock, originSecret: originSecret }
 }
 
 output apiFqdn string = apps.outputs.apiFqdn
