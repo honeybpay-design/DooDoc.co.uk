@@ -1,0 +1,17 @@
+# Proposes updates for pinned dependencies (the pins mean nothing updates by itself). Review at least monthly (DOO-SEC-003 section 5).
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /doodoc-web/backend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /doodoc-web/frontend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: docker
+    directory: /doodoc-web/backend
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

@@ -7,5 +7,5 @@ __pycache__/
 !.env.example
 # internal documents and tooling are not stored in git
 *.pdf
-.github/
+.github/modernize/
 .vscode/

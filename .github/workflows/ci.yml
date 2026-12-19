@@ -1,0 +1,90 @@
+# Required checks before merging to main (docs/standards/DOO-SEC-003). Lives at the repository root: GitHub reads only this folder.
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: doodoc-web/backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }   # the version the Docker image and the pinned requirements use
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  backend-postgres:
+    # Row-level security, migrations and the delete-account order only mean something on a real PostgreSQL (SQLite has none of it).
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: doodoc-web/backend } }
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_PG_ADMIN_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q tests/test_rls_postgres.py tests/test_migrate_postgres.py -rs
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: doodoc-web/frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: doodoc-web/frontend/package-lock.json }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npx vite build
+
+  iac:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: az bicep build --file doodoc-web/infrastructure/azure/main.bicep
+      - run: az bicep build --file doodoc-web/infrastructure/azure/alerts.bicep
+      - run: |
+          for e in dev stg prod; do
+            PG_ADMIN_PASSWORD=ci-only az bicep build-params --file doodoc-web/infrastructure/azure/environments/$e.bicepparam --stdout > /dev/null
+          done
+
+  supply-chain:
+    # Known vulnerabilities in what we ship block the merge. Test-only tooling is reported but does not block.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pip-audit && pip-audit -r doodoc-web/backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: npm audit, packages that ship (blocks on high or critical)
+        working-directory: doodoc-web/frontend
+        run: npm audit --omit=dev --audit-level=high
+      - name: npm audit, test tooling (report only)
+        working-directory: doodoc-web/frontend
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+  secrets:
+    # Scans the whole history for committed keys and tokens.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --no-banner --redact
