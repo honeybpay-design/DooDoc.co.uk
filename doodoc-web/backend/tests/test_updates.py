@@ -136,3 +136,32 @@ def test_api_is_rate_limited(monkeypatch):
     codes = [c.get("/v1/updates").status_code for _ in range(62)]
     assert codes[0] == 200 and codes[-1] == 429
     updates_api.limiter.hits.clear()
+
+
+def test_irrelevant_gov_uk_items_are_dropped_and_tax_items_kept():
+    def e(i, title, summary="s"):
+        return (i, "2026-12-10T10:00:00Z", f"https://www.gov.uk/government/news/{i}", title, summary)
+    hmrc = parse_feed(atom(
+        e("a", "Self Assessment deadline reminder"),                 # relevant
+        e("b", "Changes to Class 4 National Insurance for the self-employed"),
+        e("c", "Making Tax Digital for Income Tax: what you need to do"),
+        e("d", "VAT registration threshold stays the same"),
+        e("e", "Working over Christmas? Check your pay"),            # HMRC feed, nothing clearly off-topic
+        e("f", "New visa rules for skilled workers"),                # irrelevant
+        e("g", "Driving licence photocard renewal"),
+        e("h", "Flood defences and environment funding announced"),
+        e("i", "Vehicle MOT test changes"),
+    ), HMRC)
+    assert [i["id"] for i in hmrc] == ["a", "b", "c", "d", "e"]
+    treasury = parse_feed(atom(
+        e("t1", "Spring Statement date confirmed"),
+        e("t2", "Business rates relief extended"),
+        e("t3", "UK sanctions on new individuals"),                  # irrelevant
+        e("t4", "Government statement on the weather"),              # nothing relevant, not the HMRC feed
+    ), TREASURY)
+    assert [i["id"] for i in treasury] == ["t1", "t2"]
+
+
+def test_a_tax_story_is_kept_even_if_it_mentions_an_irrelevant_word():
+    e = ("x", "2026-12-10T10:00:00Z", "https://www.gov.uk/government/news/x", "Tax on vehicles and visa fees explained", "s")
+    assert [i["id"] for i in parse_feed(atom(e), HMRC)] == ["x"]

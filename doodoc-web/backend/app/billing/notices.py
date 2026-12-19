@@ -14,14 +14,14 @@ from datetime import date, timedelta
 
 OPERATOR = "Honey-B2024 Ltd"
 SUPPORT = "hello@doodoc.co.uk"
-LEGAL_VERSION = "1.0 (18 December 2026)"  # must equal LEGAL_VERSION in frontend/src/plans.ts
+LEGAL_VERSION = "1.3 (19 December 2026)"  # must equal LEGAL_VERSION in frontend/src/plans.ts
 
 # Windows, in days before the renewal payment, in which a reminder is sent.
 REMINDER_LATE = (7, 14)    # monthly plans (every sixth renewal) and yearly plans (second reminder)
 REMINDER_EARLY = (31, 45)  # yearly plans (first reminder)
 COOLING_OFF_DAYS = 14
 
-PLAN_NAME = {"standard": "Standard", "pro": "Pro"}
+PLAN_NAME = {"standard": "Plus", "pro": "Pro"}
 PERIOD = {"month": "month", "year": "year"}
 
 

@@ -15,6 +15,7 @@ def calculate(revenue, expenses, year='2026/27', allow_pending=True) -> dict:
     """Estimate for a sole trader whose only income is trading profit (England, Wales, NI)."""
     r = get_rules(year, allow_pending)
     profit = max(D(revenue) - D(expenses), ZERO)
+    loss = pence(max(D(expenses) - D(revenue), ZERO))  # reported only: a loss means no Income Tax or Class 4 NI for the year
 
     # Personal Allowance: reduced by 1 for every 2 of adjusted net income above the threshold.
     reduction = ((profit - r.taper_threshold) / 2).to_integral_value(ROUND_DOWN) if profit > r.taper_threshold else ZERO
@@ -37,7 +38,7 @@ def calculate(revenue, expenses, year='2026/27', allow_pending=True) -> dict:
     total = it + c4
     return {
         'rule_version': r.version, 'tax_year': r.tax_year, 'status': 'provisional',
-        'profit': profit, 'personal_allowance': allowance, 'taxable_income': taxable,
+        'profit': profit, 'loss': loss, 'personal_allowance': allowance, 'taxable_income': taxable,
         'income_tax': it, 'class4_ni': c4, 'total': total,
         'monthly_set_aside': pence(total / 12), 'effective_rate_percent': pence(total / profit * 100) if profit else ZERO,
         'income_tax_bands': bands,

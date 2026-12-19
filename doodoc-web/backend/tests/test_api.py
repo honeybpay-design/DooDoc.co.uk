@@ -5,6 +5,18 @@ def test_health(): assert c.get('/v1/health').json() == {'status': 'ok'}
 def test_calc():
     r = c.post('/v1/tax/calculate', json={'revenue': 40000, 'expenses': 10000})
     assert r.status_code == 200 and r.json()['total'] == '4531.80'
+def test_calc_regression_totals_through_the_api():
+    assert c.post('/v1/tax/calculate', json={'revenue': 50000, 'expenses': 10000}).json()['total'] == '7131.80'
+    d = c.post('/v1/tax/calculate', json={'revenue': 150000, 'expenses': 0}).json()
+    assert d['personal_allowance'] == '0' and d['total'] == '57959.60'
+
+
+def test_calc_loss_returns_zero_tax_with_loss_field():
+    r = c.post('/v1/tax/calculate', json={'revenue': 8000, 'expenses': 12500.50})
+    d = r.json()
+    assert r.status_code == 200 and d['loss'] == '4500.50' and d['profit'] == '0' and d['total'] == '0.00'
+
+
 def test_validation(): assert c.post('/v1/tax/calculate', json={'revenue': -1, 'expenses': 0}).status_code == 422
 
 

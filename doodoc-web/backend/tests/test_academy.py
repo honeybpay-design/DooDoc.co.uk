@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from app.academy.lessons import LESSONS, TIER_ORDER
 from app.main import app
-from app.membership import get_tier
+from app.entitlements import current_tier as get_tier
 
 c = TestClient(app)
 
@@ -35,8 +35,7 @@ def test_members_unlock_by_tier(tier, expect):
     app.dependency_overrides[get_tier] = lambda: tier
     try:
         assert c.get('/v1/academy/lessons/allowable-expenses').status_code == expect
-        pro = c.get('/v1/academy/lessons/making-tax-digital-itsa').status_code
-        assert pro == (200 if tier == 'pro' else 402)
+        assert c.get('/v1/academy/lessons/making-tax-digital-itsa').status_code == 200   # all 9 lessons are in Plus
     finally:
         app.dependency_overrides.clear()
 

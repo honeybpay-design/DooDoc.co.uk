@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from ..membership import get_tier
+from ..entitlements import current_tier as get_tier
 from .lessons import LESSONS, REVIEWED, TIER_ORDER
 
 router = APIRouter(prefix="/v1/academy")

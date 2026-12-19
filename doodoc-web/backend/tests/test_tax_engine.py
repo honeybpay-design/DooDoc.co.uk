@@ -12,6 +12,20 @@ def test_below_allowance_is_zero():
     assert calculate(10000, 0)['total'] == 0
 def test_expenses_exceed_revenue():
     assert calculate(100, 500)['profit'] == 0
+
+
+def test_a_loss_is_reported_and_means_no_tax():
+    o = calculate(10000, 25000)
+    assert o['profit'] == 0 and o['loss'] == Decimal('15000')
+    assert (o['income_tax'], o['class4_ni'], o['total'], o['monthly_set_aside'], o['effective_rate_percent']) == (0, 0, 0, 0, 0)
+    assert calculate(500, 500)['loss'] == 0 and calculate(40000, 10000)['loss'] == 0
+
+
+def test_regression_known_totals():
+    o = calculate(50000, 10000)
+    assert (o['profit'], o['income_tax'], o['class4_ni'], o['total']) == (Decimal('40000'), Decimal('5486.00'), Decimal('1645.80'), Decimal('7131.80'))
+    o = calculate(150000, 0)
+    assert o['personal_allowance'] == 0 and o['total'] == Decimal('57959.60')
 def test_pending_rules_blocked_in_production():
     with pytest.raises(PermissionError): get_rules('2026/27')
 @pytest.mark.parametrize('profit,income_tax,class4,total', [

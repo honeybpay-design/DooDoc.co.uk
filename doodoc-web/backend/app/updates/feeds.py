@@ -37,6 +37,27 @@ class FeedError(Exception):
     pass
 
 
+# Relevance filter: this page is for sole traders, so keep tax, self-employment, National Insurance, VAT, MTD and
+# business-money news and drop everything else GOV.UK publishes (visas, driving, environment and so on).
+RELEVANT = re.compile(
+    r"\b(tax\w*|self[- ]?employ\w*|self[- ]assessment|sole[- ]traders?|national insurance|class [1-4]|hmrc|vat|"
+    r"making tax digital|mtd|paye|payroll|dividends?|allowances?|expenses|invoices?|late payment|penalt(y|ies)|"
+    r"stamp duty|customs|business rates|national (minimum|living) wage|pensions?|budget|autumn statement|spring statement|"
+    r"fiscal|freelanc\w*|contractors?|ir35|construction industry scheme|small business\w*|sme|"
+    r"business(es)?|interest rates?|savings|isa|child benefit|student loan\w*)\b", re.I)
+IRRELEVANT = re.compile(
+    r"\b(visas?|immigration|asylum|passports?|driv(ing|ers?)|dvla|mot|vehicles?|environment\w*|flood\w*|wildlife|"
+    r"biodiversity|nhs|schools?|military|armed forces|embass(y|ies)|sanctions?|fisheries|farming|planning permission)\b", re.I)
+
+
+def is_relevant(title: str, summary: str, feed: "Feed") -> bool:
+    """Tax and business-money items are kept. The HMRC feed is trusted unless an item is clearly about something else."""
+    text = f"{title} {summary}"
+    if RELEVANT.search(text):
+        return True
+    return feed.key == "hmrc" and not IRRELEVANT.search(text)
+
+
 def fetch_feed(url: str, timeout: float = 10.0) -> bytes:
     if not url.startswith(GOV_PREFIX):
         raise FeedError("refusing to fetch a non-GOV.UK URL")
@@ -86,8 +107,10 @@ def parse_feed(data: bytes, feed: Feed) -> list[dict]:
             published = datetime.fromisoformat(when.strip()).astimezone(UTC).isoformat().replace("+00:00", "Z")
         except ValueError:
             continue
-        items.append({"id": uid, "title": title, "url": link,
-                      "summary": _text(e.findtext(f"{ATOM}summary") or e.findtext(f"{ATOM}content"), 300),
+        summary = _text(e.findtext(f"{ATOM}summary") or e.findtext(f"{ATOM}content"), 300)
+        if not is_relevant(title, summary, feed):
+            continue
+        items.append({"id": uid, "title": title, "url": link, "summary": summary,
                       "published": published, "source": feed.key, "source_name": feed.name, "topic": feed.topic,
                       "kind": _kind(link)})
     return items

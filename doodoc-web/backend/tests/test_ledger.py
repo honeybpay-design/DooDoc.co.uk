@@ -1,7 +1,33 @@
 import uuid
 
+import pytest
+
 A = {"X-Dev-Tenant": "tenant-a"}
 B = {"X-Dev-Tenant": "tenant-b"}
+
+
+def grant_plus(tenant_id, plan="standard"):
+    """Give a local dev workspace a stored Plus subscription (recording transactions is a Plus feature)."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy.orm import Session
+
+    from app import db
+    from app.models import BillingCustomer, Subscription, Tenant
+    with Session(db.get_engine()) as s:
+        if s.get(Tenant, tenant_id) is None:
+            s.add(Tenant(id=tenant_id, name=f"local-{tenant_id}"))
+        s.add(BillingCustomer(stripe_customer_id=f"cus_{tenant_id}", tenant_id=tenant_id))
+        s.add(Subscription(tenant_id=tenant_id, stripe_customer_id=f"cus_{tenant_id}", stripe_subscription_id=f"sub_{tenant_id}",
+                           plan=plan, interval="month", status="active", cancel_at_period_end=False, last_event_at=0,
+                           current_period_end=datetime.now(UTC) + timedelta(days=20)))
+        s.commit()
+
+
+@pytest.fixture(autouse=True)
+def _plus_members(client):
+    grant_plus("tenant-a")
+    grant_plus("tenant-b")
 
 
 def tx(client, headers=A, key=None, **over):
@@ -98,3 +124,50 @@ def test_no_database_url_outside_explicit_local_is_an_error(monkeypatch):
         get_settings()
     monkeypatch.setenv("ENVIRONMENT", "local")
     assert get_settings().database_url.startswith("sqlite")
+
+
+def test_free_workspace_cannot_record_but_can_read(client):
+    free = {"X-Dev-Tenant": "tenant-free"}
+    assert tx(client, headers=free).status_code == 402
+    assert client.get("/v1/transactions", headers=free).json() == []
+
+
+STATEMENT = "Date,Description,Amount\n01/07/2026,Trainline,-40.00\n02/07/2026,Client A,500.00\n"
+
+
+def _import(client, text=STATEMENT, headers=A, **extra):
+    return client.post("/v1/transactions/import", json={"csv": text, **extra}, headers=headers)
+
+
+def test_import_dry_run_stores_nothing_then_import_then_repeat_adds_nothing(client):
+    r = _import(client, dry_run=True).json()
+    assert (r["imported"], r["income"], r["expenses"]) == (2, "500.00", "40.00")
+    assert client.get("/v1/transactions", headers=A).json() == []
+    assert _import(client).json()["imported"] == 2
+    again = _import(client).json()
+    assert (again["imported"], again["duplicates"]) == (0, 2)
+    rows = client.get("/v1/transactions", headers=A).json()
+    assert len(rows) == 2 and {r["provenance"] for r in rows} == {"bank_import"}
+    assert client.get("/v1/transactions?month=2026-06", headers=A).json() == []
+    assert client.get("/v1/transactions", headers=B).json() == []   # another workspace sees none of it
+
+
+def test_import_needs_plus_and_rejects_a_bad_file(client):
+    assert _import(client, headers={"X-Dev-Tenant": "tenant-free"}).status_code == 402
+    assert _import(client, text="nonsense").status_code == 422
+
+
+def test_monthly_endpoint_is_plus_only_and_validates_the_month(client):
+    free = {"X-Dev-Tenant": "tenant-free"}
+    assert client.get("/v1/financial/monthly", headers=free).status_code == 402
+    assert client.get("/v1/financial/monthly?month=2999-01", headers=A).status_code == 422
+    assert client.get("/v1/financial/monthly?month=bad", headers=A).status_code == 422
+    body = client.get("/v1/financial/monthly", headers=A).json()
+    assert body["partial"] is True and "Travel" in body["categories_suggested"]["expense"]
+
+
+def test_monthly_endpoint_end_to_end(client):
+    _import(client, "Date,Description,Amount\n05/06/2026,Trainline,-100\n05/07/2026,Trainline,-420\n06/07/2026,Client,2000\n")
+    s = client.get("/v1/financial/monthly?month=2026-07", headers=A).json()
+    assert s["expenses"] == "420.00" and s["previous"]["expenses"] == "100.00"
+    assert any(a["level"] == "warn" and "Travel" in a["text"] for a in s["alerts"])

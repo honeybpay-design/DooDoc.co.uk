@@ -1,12 +1,12 @@
 """Keeps secrets that travel in URLs out of the logs.
 
-The emailed sign-in link carries a token in the query string, and the Stripe return URL carries a Checkout session id.
-Uvicorn's access log prints the whole URL, and the log goes to Log Analytics, so both values are masked there.
+The sign-in return URL carries a one-time authorization code and state, and the Stripe return URL carries a Checkout session id.
+Uvicorn's access log prints the whole URL, and the log goes to Log Analytics, so those values are masked there.
 """
 import logging
 import re
 
-SECRET_PARAMS = re.compile(r"([?&](?:token|session_id)=)[^&\s\"]+")
+SECRET_PARAMS = re.compile(r"([?&](?:token|session_id|code|state|id_token|session_state)=)[^&\s\"]+")
 
 
 def redact(text: str) -> str:

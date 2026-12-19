@@ -3,7 +3,6 @@ import stripe
 
 from .settings import BillingSettings
 
-ACTIVE = {"active", "trialing"}
 HTTP_TIMEOUT = 5  # seconds per Stripe request
 
 
@@ -17,9 +16,11 @@ class StripeGateway:
         self.client = getattr(client, "v1", client)  # newer SDKs namespace the API under .v1
 
     def create_checkout(self, price_id: str, success_url: str, cancel_url: str, interval: str = "month",
-                        metadata: dict | None = None) -> str:
-        """`metadata` records what the customer agreed to (plan, interval, time of consent, version of the Terms).
-        It is stored on both the Checkout Session and the subscription, as our proof of consent."""
+                        metadata: dict | None = None, client_reference_id: str | None = None,
+                        customer: str | None = None, customer_email: str | None = None) -> str:
+        """`metadata` records what the customer agreed to (plan, interval, time of consent, version of the Terms) and which
+        workspace is buying. It is stored on both the Checkout Session and the subscription, as our proof of consent and so
+        every later Stripe event can be routed to the right workspace."""
         params = {
             "mode": "subscription",
             "line_items": [{"price": price_id, "quantity": 1}],
@@ -28,6 +29,12 @@ class StripeGateway:
             "custom_text": {"submit": {"message": f"Your membership renews automatically every {interval} until you end it. "
                                                   "You can end it at any time online from the Membership page."}},
         }
+        if client_reference_id:
+            params["client_reference_id"] = client_reference_id
+        if customer:
+            params["customer"] = customer
+        elif customer_email:
+            params["customer_email"] = customer_email
         if metadata:
             params["metadata"] = metadata
             params["subscription_data"] = {"metadata": metadata}
@@ -42,6 +49,7 @@ class StripeGateway:
         s = self.client.checkout.sessions.retrieve(session_id)
         details = getattr(s, "customer_details", None)
         return {"status": s.status, "payment_status": s.payment_status, "customer": s.customer, "mode": s.mode,
+                "subscription": getattr(s, "subscription", None), "client_reference_id": getattr(s, "client_reference_id", None),
                 "email": getattr(details, "email", None) if details else None,
                 "metadata": dict(getattr(s, "metadata", None) or {})}
 
@@ -71,26 +79,19 @@ class StripeGateway:
     def mark_reminded(self, subscription_id: str, key: str, value: str) -> None:
         self.client.subscriptions.update(subscription_id, params={"metadata": {key: value}})
 
-    def tier_for(self, customer_id: str) -> str:
-        """Highest tier among the customer's active subscriptions, else 'free'."""
-        best, order = "free", {"free": 0, "standard": 1, "pro": 2}
-        subs = self.client.subscriptions.list(params={"customer": customer_id, "status": "all", "limit": 20})
-        for sub in subs.data:
-            if sub.status not in ACTIVE:
-                continue
-            for item in sub["items"].data:
-                tier = self.s.tier_by_price.get(item.price.id, "free")
-                if order[tier] > order[best]:
-                    best = tier
-        return best
+    def get_subscription(self, subscription_id: str) -> dict:
+        """The subscription as Stripe has it right now, in the shape billing.state uses."""
+        from .state import normalize
+        return normalize(self.client.subscriptions.retrieve(subscription_id), self.s.prices)
 
-    def active_customer_for_email(self, email: str) -> str | None:
-        """Customer id of an active member with this billing email, else None. Tries the address as typed and lowercase."""
-        for e in dict.fromkeys([email, email.lower()]):
-            for c in self.client.customers.list(params={"email": e, "limit": 10}).data:
-                if self.tier_for(c.id) != "free":
-                    return c.id
-        return None
+    def cancel_subscription(self, subscription_id: str) -> None:
+        """End a subscription now (used when a member deletes their account). No automatic refund. A subscription Stripe
+        no longer has counts as already ended."""
+        try:
+            self.client.subscriptions.cancel(subscription_id)
+        except stripe.InvalidRequestError as e:
+            if getattr(e, "code", None) != "resource_missing":
+                raise
 
     def portal_url(self, customer_id: str, return_url: str) -> str:
         return self.client.billing_portal.sessions.create(

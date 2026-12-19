@@ -1,5 +1,5 @@
 # Runtime dependencies, fully pinned (resolved on Python 3.12, the version the Docker image uses).
-# Direct dependencies: fastapi, uvicorn, pydantic, sqlalchemy, alembic, stripe, psycopg[binary], azure-monitor-opentelemetry.
+# Direct dependencies: fastapi, uvicorn, pydantic, sqlalchemy, alembic, stripe, psycopg[binary], PyJWT[crypto], requests, azure-monitor-opentelemetry.
 # To upgrade: edit the direct list, resolve in a clean Python 3.12 venv, run the tests and pip-audit, then re-freeze.
 alembic==1.20.1
 annotated-doc==0.0.7

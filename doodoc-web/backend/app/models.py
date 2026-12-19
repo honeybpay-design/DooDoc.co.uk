@@ -37,7 +37,67 @@ class User(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
     external_subject: Mapped[str] = mapped_column(String(200), unique=True)  # Entra External ID `sub`
     email: Mapped[str | None] = mapped_column(String(320))
+    # The personal workspace made at first sign-in. Kept here (not only in memberships, which row-level security hides
+    # until a workspace is chosen) so a sign-in can find the user's workspace.
+    default_tenant_id: Mapped[str | None] = mapped_column(ForeignKey("organisations.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class UserSession(Base):
+    """Server-side sign-in session. The browser holds a random token; only its SHA-256 is stored here."""
+    __tablename__ = "sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("organisations.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class BillingCustomer(Base):
+    """Which workspace a Stripe customer belongs to. Needed to route a webhook, which arrives with no sign-in."""
+    __tablename__ = "billing_customers"
+    stripe_customer_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("organisations.id"), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Subscription(Base):
+    """The workspace's paid plan as last reported by Stripe. Entitlements are derived from this row (app/entitlements.py)."""
+    __tablename__ = "subscriptions"
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("organisations.id"), primary_key=True)
+    stripe_customer_id: Mapped[str] = mapped_column(String(64))
+    stripe_subscription_id: Mapped[str] = mapped_column(String(64))
+    plan: Mapped[str] = mapped_column(String(10))  # standard (shown as Plus) | pro
+    interval: Mapped[str] = mapped_column(String(5))
+    status: Mapped[str] = mapped_column(String(20))
+    current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_at_period_end: Mapped[bool] = mapped_column(default=False)
+    last_event_at: Mapped[int] = mapped_column(BigInteger, default=0)  # Stripe time of the newest state applied; older events are ignored
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class WebhookEvent(Base):
+    """Stripe event ids already applied, so a redelivered or replayed event changes nothing a second time."""
+    __tablename__ = "webhook_events"
+    event_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    event_type: Mapped[str] = mapped_column(String(80))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Invoice(Base):
+    __tablename__ = "invoices"
+    __table_args__ = (CheckConstraint("status IN ('draft','sent','paid')", name="ck_invoice_status"),
+                      Index("ix_invoice_tenant_updated", "tenant_id", "updated_at"))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("organisations.id"))
+    number: Mapped[str] = mapped_column(String(60))
+    client_name: Mapped[str] = mapped_column(String(200), default="")
+    status: Mapped[str] = mapped_column(String(10), default="draft")
+    total_pence: Mapped[int] = mapped_column(BigInteger, default=0)
+    currency: Mapped[str] = mapped_column(String(3), default="GBP")
+    data: Mapped[dict] = mapped_column(JSON)  # everything the invoice builder needs to reopen it
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 
 class Membership(Base):

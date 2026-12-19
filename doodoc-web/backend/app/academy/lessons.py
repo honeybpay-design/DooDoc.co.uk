@@ -115,7 +115,7 @@ LESSONS = [
         ],
     },
     {
-        "slug": "making-tax-digital-itsa", "tier": "pro", "minutes": 6,
+        "slug": "making-tax-digital-itsa", "tier": "standard", "minutes": 6,
         "title": "Making Tax Digital for Income Tax",
         "summary": "Who must join, when, and what changes: digital records and quarterly updates.",
         "sources": [{"title": "Use Making Tax Digital for Income Tax", "url": f"{GOV}/guidance/use-making-tax-digital-for-income-tax"},
@@ -131,7 +131,7 @@ LESSONS = [
         ],
     },
     {
-        "slug": "marginal-rate-and-bands", "tier": "pro", "minutes": 5,
+        "slug": "marginal-rate-and-bands", "tier": "standard", "minutes": 5,
         "title": "Understanding your marginal rate",
         "summary": "Why an extra pound can be taxed more than you expect, especially near £100,000.",
         "sources": [{"title": "Income Tax rates and Personal Allowances", "url": f"{GOV}/income-tax-rates"},
