@@ -70,6 +70,7 @@ if ! az keyvault secret show --subscription $SUB --vault-name $KV -n session-sec
 fi
 echo "[$E] stored stripe-secret-key, stripe-webhook-secret, smtp-password, session-secret"
 
+export MSYS_NO_PATHCONV=1   # Git Bash would turn the /subscriptions/... resource ids below into Windows paths
 UAMI_ID=$(az identity show --subscription $SUB -g $RG -n $UAMI --query id -o tsv)
 KVURI=$(az keyvault show --subscription $SUB -n $KV --query properties.vaultUri -o tsv)
 az containerapp secret set --subscription $SUB -g $RG -n $APP -o none --secrets \
@@ -83,5 +84,6 @@ az containerapp update --subscription $SUB -g $RG -n $APP -o none --set-env-vars
   "TERMS_URL=$TERMS_URL" "SMTP_HOST=$SMTP_HOST" "SMTP_PORT=$SMTP_PORT" "SMTP_USER=$SMTP_USER" \
   "SMTP_PASSWORD=secretref:smtp-password" "SMTP_FROM=$SMTP_FROM" 2>&1 | grep -vE "WARNING|extension" || true
 echo "[$E] billing wired into $APP. Next: add the webhook endpoint $PUBLIC_BASE_URL/v1/webhooks/stripe in Stripe"
-echo "     (events: customer.subscription.updated, customer.subscription.deleted, invoice.paid, invoice.payment_failed;"
-echo "     the first three also send the legal notice emails, so do not leave them out)"
+echo "     (events: checkout.session.completed, customer.subscription.created, customer.subscription.updated,"
+echo "     customer.subscription.deleted, invoice.paid, invoice.payment_failed. The subscription events and invoice.paid"
+echo "     also send the legal notice emails, so do not leave any out. Accounts must be on first: run enable_accounts.sh)"

@@ -194,6 +194,99 @@ traces
   }
 }
 
+// ---- Security alerts (docs/standards/DOO-SEC-005). The API writes one line per security event, `SECURITY event=<name> ...`
+// (backend/app/security_log.py), without email addresses, names or amounts. These rules count them. ----
+@description('Failed sign-ins in 15 minutes that raise an alert (many people mistyping at once is rare; an attack is not).')
+param loginFailureThreshold int = 10
+@description('Rejected sessions, forced re-sign-ins and rate-limit hits in 15 minutes that raise an alert.')
+param suspiciousThreshold int = 40
+@description('Downloads, erasures and account deletions in one hour that raise an alert (a wave of them can mean stolen sessions or data being taken).')
+param dataActionThreshold int = 15
+
+resource loginFailures 'Microsoft.Insights/scheduledQueryRules@2022-06-15' = {
+  name: 'alert-doodoc-${env}-sec-login-failures'
+  location: location
+  tags: tags
+  properties: {
+    displayName: 'DooDoc ${env} security: many failed sign-ins'
+    description: 'Failed sign-in callbacks (bad state, bad code, bad token) reached the threshold in 15 minutes. Follow DOO-SEC-005.'
+    severity: 2
+    enabled: true
+    scopes: [appi.id]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    criteria: {
+      allOf: [
+        {
+          query: 'traces | where message has "SECURITY event=login_failed"'
+          timeAggregation: 'Count'
+          operator: 'GreaterThanOrEqual'
+          threshold: loginFailureThreshold
+          failingPeriods: { numberOfEvaluationPeriods: 1, minFailingPeriodsToAlert: 1 }
+        }
+      ]
+    }
+    autoMitigate: true
+    actions: { actionGroups: [ag.id] }
+  }
+}
+
+resource suspiciousTraffic 'Microsoft.Insights/scheduledQueryRules@2022-06-15' = {
+  name: 'alert-doodoc-${env}-sec-suspicious'
+  location: location
+  tags: tags
+  properties: {
+    displayName: 'DooDoc ${env} security: rejected sessions or rate limits'
+    description: 'Unknown or expired session cookies, forced re-sign-ins and rate-limit hits reached the threshold in 15 minutes. Follow DOO-SEC-005.'
+    severity: 3
+    enabled: true
+    scopes: [appi.id]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    criteria: {
+      allOf: [
+        {
+          query: 'traces | where message has_any ("SECURITY event=session_rejected", "SECURITY event=reauth_required", "SECURITY event=rate_limited")'
+          timeAggregation: 'Count'
+          operator: 'GreaterThanOrEqual'
+          threshold: suspiciousThreshold
+          failingPeriods: { numberOfEvaluationPeriods: 1, minFailingPeriodsToAlert: 1 }
+        }
+      ]
+    }
+    autoMitigate: true
+    actions: { actionGroups: [ag.id] }
+  }
+}
+
+resource dataActions 'Microsoft.Insights/scheduledQueryRules@2022-06-15' = {
+  name: 'alert-doodoc-${env}-sec-data-actions'
+  location: location
+  tags: tags
+  properties: {
+    displayName: 'DooDoc ${env} security: many downloads, erasures or account deletions'
+    description: 'Data downloads, erasures and account deletions reached the threshold in one hour. Follow DOO-SEC-005.'
+    severity: 2
+    enabled: true
+    scopes: [appi.id]
+    evaluationFrequency: 'PT15M'
+    windowSize: 'PT1H'
+    criteria: {
+      allOf: [
+        {
+          query: 'traces | where message has_any ("SECURITY event=data_export", "SECURITY event=data_erase", "SECURITY event=account_deleted")'
+          timeAggregation: 'Count'
+          operator: 'GreaterThanOrEqual'
+          threshold: dataActionThreshold
+          failingPeriods: { numberOfEvaluationPeriods: 1, minFailingPeriodsToAlert: 1 }
+        }
+      ]
+    }
+    autoMitigate: true
+    actions: { actionGroups: [ag.id] }
+  }
+}
+
 // Heartbeat: the in-process reminder job logs "renewal reminders: N checked, N sent" on every pass (every 6 hours by
 // default). Silence for 12 hours means the job is dead or stuck, so renewal reminders would silently stop.
 // Only meaningful once billing is live, so it is off by default.
