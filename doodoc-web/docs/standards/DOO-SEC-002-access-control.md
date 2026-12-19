@@ -48,8 +48,8 @@ An authenticator app or a hardware key. SMS only if nothing else is offered.
   not tracked and never appears in the history. Keep only test or sandbox keys in local files, never production keys. Check
   this again whenever a new `.env` file is created.
 - `.env.ci` at the repository root holds a **GitHub personal access token** (the file is git-ignored and not tracked). Keep its
-  scope to the minimum, give it an expiry, rotate it, and delete the file if nothing uses it. Prefer GitHub Actions' own token or a
-  deploy key over a personal token.
+  scope to the minimum, give it an expiry, rotate it, and delete the file if nothing uses it. Prefer a read-only deploy key over a personal
+  token (the ACR Task only needs to read the code).
 
 ## 5. Joiners, movers, leavers
 

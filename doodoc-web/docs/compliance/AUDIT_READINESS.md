@@ -151,7 +151,7 @@ For a cloud-hosted service the datacentre controls (7.1 to 7.5, 7.8, 7.11 to 7.1
 | 8.5 | Secure authentication | Partial | OIDC with PKCE, state, nonce (`accounts/oidc.py`); sessions HttpOnly, Secure, SameSite=Lax (`accounts/sessions.py`). Erase, delete and download need a sign-in from the last 10 minutes and e-mail the member (`accounts/data.py`). Customer MFA unverified. |
 | 8.6 | Capacity management | Evidenced | Autoscaling and budgets (`environments/*.bicepparam`, `budgets.bicep`). |
 | 8.7 | Protection against malware | Gap | Not needed until file upload exists; **required before the receipt feature ships** (type and content checks, scanning). |
-| 8.8 | Technical vulnerabilities | Partial | `pip-audit` clean on 2026-12-19; `npm audit` clean for shipped packages (3 findings in the `vitest` test tool, upgrade pending). Scanning, Dependabot and CodeQL are written in `.github/workflows/` but **have not run on GitHub yet**. Container image scan is still missing. |
+| 8.8 | Technical vulnerabilities | Partial | `pip-audit` clean on 2026-12-19; `npm audit` clean for shipped packages (3 findings in the `vitest` test tool, upgrade pending). Scans are run by hand and **are not automated** (GitHub holds code only, so automation has to be added to the Azure ACR Task). Container image scan is still missing. |
 | 8.9 | Configuration management | Evidenced | Infrastructure as code (`infrastructure/azure/`), built in CI. |
 | 8.10 | Information deletion | Partial | `accounts/data.py` deletes customer content and the account, Stripe cancelled first. PostgreSQL test written but **not yet run**. Backups expire within the retention window. |
 | 8.11 | Data masking | Partial | Secrets in URLs are masked in logs (`logsafe.py`). |
@@ -172,7 +172,7 @@ For a cloud-hosted service the datacentre controls (7.1 to 7.5, 7.8, 7.11 to 7.1
 | 8.26 | Application security requirements | Partial | This repo documents them in code comments. Write them down once. |
 | 8.27 | Secure architecture principles | Partial | Deny-by-default tenancy, fail-closed auth (`auth.py`), server-side entitlements (`entitlements.py`). Write the principles down. |
 | 8.28 | Secure coding | Partial | Input limits, parameterised queries (SQLAlchemy), strict CSP, CSV formula neutralisation on export. No static analysis tool. |
-| 8.29 | Security testing | Partial | Unit and HTTP tests; a real-HTTP identity provider test. Frontend and PostgreSQL tests are in the new CI, **which has not run on GitHub yet** (the previous CI never ran: it was in a folder GitHub ignores and excluded by `.gitignore`). No penetration test. |
+| 8.29 | Security testing | Partial | Unit and HTTP tests; a real-HTTP identity provider test. Backend tests run on every commit in the Azure ACR Task. Frontend tests run by hand; PostgreSQL tests are written but **have never run on a real database**. No penetration test. |
 | 8.30 | Outsourced development | Process | Code is written with an AI assistant under developer supervision. Record that, and who reviews what, so the answer is ready when asked. |
 | 8.31 | Environment separation | Evidenced | dev, stg and prod parameter files. |
 | 8.32 | Change management | Partial | Git history and infrastructure as code. **No branch protection or review record: work currently sits uncommitted on `main`.** Turn on branch protection requiring the CI checks and a pull request. |
@@ -196,8 +196,8 @@ For a cloud-hosted service the datacentre controls (7.1 to 7.5, 7.8, 7.11 to 7.1
 | Business continuity plan? | None yet | | **Write it** |
 | How do you detect attacks? | WAF, uptime and error alerts; security events logged and alert rules written | `alerts.bicep`, `security_log.py` | **Deploy and test the alert rules** |
 | What is the incident process? | Draft breach procedure | `docs/legal/INTERNAL_PROCEDURES.md` section 5 | Roles, severity, exercise, 72-hour ICO rule |
-| How do you manage vulnerabilities? | Pinned dependencies, `pip-audit` and `npm audit` (clean for shipped code on 2026-12-19), Dependabot and CodeQL written | `requirements.txt`, `.github/` | **First CI run; patch deadlines approved (DOO-SEC-003)** |
-| How is code changed and released? | Git, tests, infrastructure as code, one image promoted dev, stg, prod | `.github/workflows/ci.yml`, `deploy_api.sh` | **First CI run, branch protection, pull requests** |
+| How do you manage vulnerabilities? | Pinned dependencies, `pip-audit` and `npm audit` (clean for shipped code on 2026-12-19), run by hand | `requirements.txt` | **Automate in Azure; patch deadlines approved (DOO-SEC-003)** |
+| How is code changed and released? | Git, tests, infrastructure as code, one image promoted dev, stg, prod | `pipelines/acr-task.yaml`, `deploy_api.sh` | **Branch protection, pull requests** |
 | Who has production access? | Unverified | | **List and review** |
 | How do customers exercise their rights? | Download, erase, delete on the Account page; email for the rest | `accounts/data.py`, `privacy.md` | Entra identity deletion; record of processing; DPIA |
 | How long do you keep data? | Content until the customer deletes it; billing records 6 years; logs 30 or 90 days; backups 7 or 14 days | `privacy.md`, `monitoring.bicep` | Solicitor confirmation |
@@ -212,10 +212,10 @@ For a cloud-hosted service the datacentre controls (7.1 to 7.5, 7.8, 7.11 to 7.1
 1. Appoint the information security owner and approve the scope. (Director)
 2. Enforce MFA for every Azure, Entra, GitHub and Stripe admin. Record who has which access. (Director, Eng)
 3. ~~Re-authentication before download, erase and delete; e-mail on those events.~~ **Done in code 2026-12-19** (`accounts/data.py`). (Eng)
-4. Push the new CI (`.github/workflows/`), watch its first run, fix what it finds, then require the checks with branch protection and pull requests. Enable GitHub secret scanning and push protection. Upgrade `vitest`. (Eng)
+4. Extend the Azure ACR Task (`pipelines/acr-task.yaml`) with the frontend, PostgreSQL, `bicep build`, dependency audit and secret-scan steps. Upgrade `vitest`. (Eng)
 5. Deploy the security alert rules in `alerts.bicep` to each environment, test one, tune the thresholds. (Eng)
 6. Restore drill from a backup, with the result written down. Set RPO and RTO. (Eng)
-7. Make the `backend-postgres` CI job pass: those tests have never run on a real database in this environment. (Eng)
+7. Run the PostgreSQL tests in Azure: they have never run on a real database in this environment. (Eng)
 
 **P2: weeks 3-8**
 8. Write the policies listed under 5.1, plus a risk register and risk treatment plan. (Director, Eng)

@@ -6,8 +6,8 @@ summary, and the notices UK subscription law requires.
 
 > **Status (2026-12-19): not launched.** Code is feature-complete for the accounts, membership, saved invoices, monthly summary and
 > data-rights build, and passes its tests locally (backend 218 passed and 5 skipped, frontend 91 passed). **Several things have never
-> been exercised for real** (a real Microsoft Entra sign-in, a real PostgreSQL run of the row-level-security tests, the new CI on
-> GitHub, a Stripe test-mode purchase through the real webhook, a backup restore). Section 11 lists every one honestly. Open items
+> been exercised for real** (a real Microsoft Entra sign-in, a real PostgreSQL run of the row-level-security tests, the frontend,
+> PostgreSQL and scanning steps in the Azure pipeline, a Stripe test-mode purchase through the real webhook, a backup restore). Section 11 lists every one honestly. Open items
 > and owners: [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md). Nothing is sold until a solicitor has approved the legal texts
 > (`LEGAL_REVIEWED` in `frontend/src/plans.ts`) and a tax professional has signed off the rules.
 
@@ -237,21 +237,21 @@ Useful one-offs: `python -m app.billing.reminders --once --dry-run`, `python -m 
 
 ## 10. Build, release and operations
 
-### Continuous integration (GitHub Actions, `.github/workflows/`)
+### Continuous integration: Azure only
 
-| Workflow and job | What it checks |
-|---|---|
-| `ci.yml` `backend` | Backend tests on Python 3.12 |
-| `ci.yml` `backend-postgres` | The PostgreSQL tests against a real `postgres:16` service |
-| `ci.yml` `frontend` | `tsc`, tests and a production build |
-| `ci.yml` `iac` | `az bicep build` for `main.bicep`, `alerts.bicep` and the three environment parameter files |
-| `ci.yml` `supply-chain` | `pip-audit`; `npm audit` blocks on high or critical in shipped packages, test tooling is reported only |
-| `ci.yml` `secrets` | gitleaks over the whole history |
-| `codeql.yml` | CodeQL for Python and JavaScript/TypeScript, weekly and on pull requests |
-| `dependabot.yml` | Weekly update proposals for pip, npm, docker and actions |
+**Rule: GitHub stores the code and nothing else.** No GitHub Actions, no Dependabot, no other service that runs on GitHub's
+resources. Every build, test and scan runs in Azure. (On 2026-12-19 workflows were added to `.github/` by mistake and removed
+again within the hour; `.gitignore` excludes `.github/` so they cannot come back by accident.)
 
-> The CI that existed before 2026-12-19 **never ran**: it was in `doodoc-web/.github/`, which GitHub does not read, and `.gitignore`
-> excluded `.github/`. These workflows are the first real ones. Check the first run on GitHub and fix what it finds.
+| Check | Where it runs | Status |
+|---|---|---|
+| Backend tests (`pytest`) | ACR Task `pipelines/acr-task.yaml`, step `test`, on every commit to `main` | **Running** |
+| Frontend `tsc`, tests, build | not automated | **Gap:** run locally before pushing; to add as an ACR Task step |
+| PostgreSQL tests (row-level security, migrations, delete-account order) | not automated | **Gap:** run against a throwaway Azure PostgreSQL or a container in Azure (`TEST_PG_ADMIN_URL`); never run so far |
+| `az bicep build` of the infrastructure files | not automated | **Gap:** run locally; to add as an ACR Task step |
+| Dependency audit (`pip-audit`, `npm audit`) | not automated | **Gap:** run locally (clean for shipped packages on 2026-12-19) |
+| Secret scan of the history | not automated | **Gap:** run `gitleaks` locally or as an ACR Task step |
+| Container image scan | not automated | **Gap:** Microsoft Defender for Containers in Azure is the candidate |
 
 ### Release path
 
@@ -298,21 +298,21 @@ person with access.
 | # | Requirement | Status |
 |---|---|---|
 | **Security** | | |
-| S1 | Customer data isolated per workspace in the application and by row-level security | **Code met.** Proven on SQLite only; real PostgreSQL run **pending** (CI job `backend-postgres`) |
+| S1 | Customer data isolated per workspace in the application and by row-level security | **Code met.** Proven on SQLite only; real PostgreSQL run **pending** (run it in Azure: see section 10) |
 | S2 | Sign-in through the identity provider with PKCE, state, nonce, verified token; sessions hashed server-side | **Met in code and tests** against a local HTTP provider. **Not yet tried against a real Entra tenant** |
 | S3 | MFA on every administrator account (Azure, Entra, GitHub, Stripe, registrar, e-mail) and offered to customers | **Unverified** |
 | S4 | Sensitive actions (download, erase, delete) need a fresh sign-in and notify the member | **Met in code and tests** |
 | S5 | Origin lock enforced; API reachable only through Front Door and the WAF | **Met on stg and prod** (verified 2026-12-18); dev is open by design |
-| S6 | No secrets in the repository; secrets in Key Vault | **Met** (history scan runs in CI, first run pending) |
+| S6 | No secrets in the repository; secrets in Key Vault | **Met** (history scan is run by hand; not automated) |
 | S7 | Security events logged without personal data; alerts on failed sign-ins, rejected sessions, bulk data actions | **Code met.** Alert rules **written, not deployed** |
-| S8 | Dependency, secret and static-analysis scanning in CI; known critical issues fixed | **Written, first CI run pending.** Local scan: shipped packages clean; the `vitest` test tool has 3 findings (upgrade pending) |
+| S8 | Dependency, secret and static-analysis scanning, run in Azure; known critical issues fixed | **Partly done by hand, not automated.** Local scan: shipped packages clean; the `vitest` test tool has 3 findings (upgrade pending) |
 | S9 | Independent penetration test, findings fixed | **Not done** |
 | S10 | Bank details typed into invoices stored encrypted at field level, or not stored | **Open decision** (stored as plain text in the database today) |
 | **Reliability** | | |
 | R1 | Backup restore drilled; recovery targets (RPO, RTO) set and met | **Not done** |
 | R2 | Availability, 5xx, latency and restart alerts on stg and prod | **Met** (deployed 2026-12-18) |
 | R3 | Rollback by redeploying the previous image tag | **Met** (`deploy_api.sh`) |
-| R4 | Migrations proven on a real PostgreSQL 16, including the low-privilege role | **Written, not run here** (CI job and `tests/test_migrate_postgres.py`) |
+| R4 | Migrations proven on a real PostgreSQL 16, including the low-privilege role | **Written, not run here** (`tests/test_migrate_postgres.py`) |
 | **Data protection and legal** | | |
 | L1 | Privacy text matches what is stored; customer can download, erase and delete | **Met in code** (privacy version 1.3). Solicitor review **pending** |
 | L2 | Microsoft Entra identity removed when an account is deleted | **Not automatic** (e-mail request) |
@@ -321,11 +321,11 @@ person with access.
 | L5 | Tax professional signs off the tax rules and lesson content | **Not done** (rules are `pending`) |
 | L6 | Consent, key information and notices for subscriptions (DMCC Act 2024, from 1 January 2027) | **Built and unit-tested.** Not yet reviewed by a solicitor |
 | **Quality and operations** | | |
-| Q1 | Automated tests pass; PostgreSQL tests pass in CI | Local **met**; CI **pending first run** |
+| Q1 | Automated tests pass in Azure (ACR Task); PostgreSQL tests pass | Backend tests **met** (ACR Task). PostgreSQL tests **never run** |
 | Q2 | Stripe test-mode purchase, cancellation and renewal through the real webhook | **Not done** |
 | Q3 | Real e-mail delivery with SPF, DKIM and DMARC | **Not done** (no SMTP provider named) |
 | Q4 | UI checked in real browsers and on phones, with an accessibility check | **Not done** |
-| Q5 | Branch protection on `main`, pull requests with required checks | **Unverified** (not set up) |
+| Q5 | Branch protection on `main` (block force-push and deletion; pull requests once there is a second engineer). GitHub is used for code only | **Unverified** (not set up) |
 | Q6 | Runbooks for deploy, rollback, restore and secret rotation; incident contact list | **Not written** |
 
 ## 12. Governance documents

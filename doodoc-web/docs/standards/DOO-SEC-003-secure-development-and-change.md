@@ -37,24 +37,22 @@ Part of this code base is written with an AI coding assistant. That is allowed o
 
 ## 3. Automated checks required before merge
 
-**Found on 2026-12-19: the CI that existed before this date never ran on GitHub.** It sat in `doodoc-web/.github/`, which GitHub does
-not read, and the repository's `.gitignore` excluded `.github/` anyway. It was replaced by workflows at the repository root
-(`.github/workflows/`), and `.gitignore` now excludes only `.github/modernize/`. **The new workflows are written and their syntax
-checked, but they have not yet run on GitHub: push them, watch the first run, and fix what it finds before relying on them.**
+**Rule: GitHub stores the code and nothing else.** No GitHub Actions, Dependabot or other service that runs on GitHub's resources:
+all builds, tests and scans run in Azure. Workflows added to `.github/` on 2026-12-19 were a mistake and were removed the same day;
+`.gitignore` excludes `.github/`.
 
 | Check | Where | Status |
 |---|---|---|
-| Backend tests | `ci.yml` job `backend` | Written, not yet run on GitHub |
-| Infrastructure files build for dev, stg, prod (and the alerts file) | job `iac` | Written, not yet run on GitHub |
-| Frontend type check, tests and build | job `frontend` | Written, not yet run on GitHub |
-| Backend tests against real PostgreSQL (row-level security, migrations, delete-account order) | job `backend-postgres` | Written, not yet run on GitHub. These tests have never run on a real database in this environment either |
-| Dependency vulnerabilities: `pip-audit`, `npm audit` (blocks on high or critical in what ships; test tooling is reported only) | job `supply-chain` | Written, not yet run on GitHub. Local run on 2026-12-19: backend none found; frontend none in shipped packages, 3 in the test tool `vitest` (2 critical, 1 moderate), fix is a major upgrade (5.x) still to do |
-| Secret scanning of the full history | job `secrets` (gitleaks) | Written, not yet run on GitHub. Also switch on GitHub secret scanning and push protection in the repository settings |
-| Static analysis | `codeql.yml` (Python, JavaScript/TypeScript, weekly and on pull requests) | Written, not yet run on GitHub |
-| Update proposals | `dependabot.yml` (pip, npm, docker, actions, weekly) | Written, not yet active |
-| Container image scan | | **Gap** |
+| Backend tests | ACR Task `pipelines/acr-task.yaml`, step `test`, every commit to `main` | Running |
+| Frontend type check, tests and build | none | **Gap:** run locally before pushing; add as an ACR Task step |
+| Backend tests against real PostgreSQL (row-level security, migrations, delete-account order) | none | **Gap:** never run on a real database in this environment; run in Azure |
+| Infrastructure files build (`az bicep build`) | none | **Gap:** run locally; add as an ACR Task step |
+| Dependency vulnerabilities: `pip-audit`, `npm audit` | none | **Gap:** run locally. Local run on 2026-12-19: backend none found; frontend none in shipped packages, 3 in the test tool `vitest` (2 critical, 1 moderate), fix is a major upgrade (5.x) still to do |
+| Secret scanning of the full history | none | **Gap:** run `gitleaks` locally or as an ACR Task step |
+| Static analysis | none | **Gap:** choose a tool that runs in Azure |
+| Container image scan | none | **Gap:** Microsoft Defender for Containers is the candidate |
 
-Branch protection on `main`: require a pull request, require the checks to pass, block force-push. **[Unverified; set and
+Branch protection on `main` (a GitHub setting, no compute used): block force-push and deletion; require pull requests once there is more than one engineer. **[Unverified; set and
 screenshot.]**
 
 ## 4. Pull request checklist
