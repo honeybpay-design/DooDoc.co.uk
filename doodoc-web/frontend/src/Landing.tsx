@@ -1,6 +1,6 @@
 import { SiteFooter } from './Footer'
 import { CountUp, css, useReveal } from './motion'
-import { PRICE } from './plans'
+import { PLAN_NAME, PLUS_INVOICE_LIMIT, PRICE } from './plans'
 
 const FEATURES = [
   { h: 'Tax estimate', p: 'Enter income and expenses to see your 2026/27 Income Tax and Class 4 National Insurance, line by line.', to: '/calculator' },
@@ -58,7 +58,7 @@ export default function Landing() {
             </div>
             <ul className="lp-points lp-anim" style={css({ "--i": 4 })}>
               <li>Free tax estimate, no sign-up</li>
-              <li>Nothing you enter is stored</li>
+              <li>Estimates and tools store nothing</li>
               <li>Every lesson cites GOV.UK</li>
             </ul>
           </div>
@@ -90,22 +90,22 @@ export default function Landing() {
 
         <section id="pricing" className="lp-sec"><div className="lp-wrap">
           <h2 className="reveal">Simple pricing</h2>
-          <p className="lp-lead">The estimate and money tools are free. Membership unlocks the lessons.</p>
+          <p className="lp-lead">The estimate and money tools are free. Membership unlocks every lesson and saved invoices.</p>
           <div className="lp-grid lp-plans">
             <div className="lp-card reveal"><h3>Free</h3><p className="lp-price">£0</p>
-              <ul><li>Tax estimate</li><li>Money tools</li><li>Invoices and e-invoices</li><li>Tax-To-Grow knowledge room</li><li>Free lessons</li></ul>
+              <ul><li>Tax estimate</li><li>Money tools</li><li>Invoice builder and e-invoices (not saved)</li><li>Tax-To-Grow knowledge room</li><li>2 free lessons</li></ul>
               <a className="btn btn-outline" href="#/workspace">Open workspace</a></div>
             {(['standard', 'pro'] as const).map(p => (
               <div key={p} className={`lp-card reveal${p === 'standard' ? ' lp-feature' : ''}`} style={css({ "--d": p === 'standard' ? '.1s' : '.2s' })}>
-                <h3>{p === 'pro' ? 'Pro' : 'Standard'}{p === 'standard' && <span className="badge">Recommended</span>}</h3>
+                <h3>{PLAN_NAME[p]}{p === 'standard' && <span className="badge">Recommended</span>}</h3>
                 <p className="lp-price">£{PRICE[p].month}<small> / month</small></p>
                 <p className="hint">or £{PRICE[p].year} a year (2 months free)</p>
                 <ul>
                   {p === 'standard'
-                    ? <><li>All core lessons</li><li>Sources and review dates</li><li>Everything in Free</li></>
-                    : <><li>Everything in Standard</li><li>Advanced lessons, including Making Tax Digital</li><li>New lessons as they arrive</li></>}
+                    ? <><li>All 9 lessons</li><li>Save your invoices (up to {PLUS_INVOICE_LIMIT})</li><li>Everything in Free</li></>
+                    : <><li>Everything in Plus</li><li>Unlimited saved invoices</li></>}
                 </ul>
-                <a className="btn btn-primary" href="#/pricing">Choose {p === 'pro' ? 'Pro' : 'Standard'}</a>
+                <a className="btn btn-primary" href="#/pricing">Choose {PLAN_NAME[p]}</a>
               </div>
             ))}
           </div>

@@ -3,7 +3,7 @@ import { gbp, parseAmount } from './money'
 
 type Band = { band: string; rate: string; taxable: string; tax: string }
 type Result = {
-  profit: string; personal_allowance: string; taxable_income: string; income_tax: string
+  profit: string; loss?: string; personal_allowance: string; taxable_income: string; income_tax: string
   class4_ni: string; total: string; monthly_set_aside: string; effective_rate_percent: string
   income_tax_bands: Band[]; assumptions: string[]; exclusions: string[]; tax_year: string
 }
@@ -62,6 +62,7 @@ export default function Calculator() {
         {result && (
           <section className="card" aria-labelledby="res-h">
             <h2 id="res-h">Your estimate</h2>
+            {Number(result.loss) > 0 && <LossNotice loss={result.loss!} />}
             <p className="big">{gbp(result.monthly_set_aside)} <small>to set aside each month</small></p>
             <p>Estimated total for {result.tax_year}: <strong>{gbp(result.total)}</strong> ({result.effective_rate_percent}% of profit)</p>
             <Split profit={Number(result.profit)} incomeTax={Number(result.income_tax)} ni={Number(result.class4_ni)} />
@@ -84,6 +85,17 @@ export default function Calculator() {
       </div>
       </div>
     </>
+  )
+}
+
+/** Shown when expenses are higher than income. Explains the position in plain English without inventing any figures. */
+export function LossNotice({ loss }: { loss: string }) {
+  return (
+    <div className="notice" role="status">
+      <strong>Your expenses are {gbp(loss)} more than your income, so you have a loss this year.</strong>
+      <p>No Income Tax or Class 4 National Insurance is due on a loss, so the estimate below is £0.</p>
+      <p>You may be able to carry the loss forward against future profits of the same trade. Other reliefs may also apply, and the rules depend on your circumstances, so check GOV.UK or ask an adviser. Keep your income and expense records for the year.</p>
+    </div>
   )
 }
 

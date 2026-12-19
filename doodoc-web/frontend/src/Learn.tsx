@@ -3,33 +3,43 @@ import { useEffect, useState } from 'react'
 type Meta = { slug: string; title: string; summary: string; tier: string; minutes: number; locked: boolean; group?: string | null }
 type Block = { type: 'h' | 'p' | 'ul' | 'note'; text?: string; items?: string[] }
 type Lesson = Meta & { reviewed: string; blocks: Block[]; sources: { title: string; url: string }[] }
-const TIER: Record<string, string> = { free: 'Free', standard: 'Standard', pro: 'Pro' }
+const TIER: Record<string, string> = { free: 'Free', standard: 'Plus', pro: 'Pro' }
 
-type Props = { track?: string; title?: string; lead?: string; back?: string }
+type Props = { track?: string; base?: string; slug?: string; title?: string; lead?: string; back?: string }
 const DEFAULT_LEAD = 'Plain-English lessons on UK tax and money habits for the self-employed. Each lesson links to official sources and shows when it was last reviewed.'
 
-export default function Learn({ track = 'core', title = 'Learn', lead = DEFAULT_LEAD, back = '← All lessons' }: Props) {
+export default function Learn({ track = 'core', base = '/learn', slug, title = 'Learn', lead = DEFAULT_LEAD, back = '← All lessons' }: Props) {
   const [list, setList] = useState<Meta[] | null>(null)
   const [open, setOpen] = useState<Lesson | null>(null)
   const [locked, setLocked] = useState<Meta | null>(null)
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     fetch(`/v1/academy/lessons?track=${encodeURIComponent(track)}`).then(r => r.json()).then(d => setList(d.lessons)).catch(() => setError('Could not load lessons. Please try again.'))
   }, [track])
 
-  async function view(m: Meta) {
+  // The address names the lesson, so a reload or a shared link opens it. The server decides whether this visitor may read it.
+  useEffect(() => {
     setOpen(null); setLocked(null); setError('')
-    const res = await fetch(`/v1/academy/lessons/${m.slug}`)
-    if (res.status === 402) { setLocked(m); return }
-    if (!res.ok) { setError('Could not load that lesson.'); return }
-    setOpen(await res.json())
-    window.scrollTo(0, 0)
-  }
+    if (!slug) return
+    let live = true
+    setLoading(true)
+    fetch(`/v1/academy/lessons/${encodeURIComponent(slug)}`).then(async res => {
+      if (!live) return
+      if (res.status === 402) { const d = await res.json().catch(() => ({})); setLocked({ slug, title: '', summary: '', tier: d?.detail?.tier_required ?? 'standard', minutes: 0, locked: true }); return }
+      if (res.status === 404) { setError('We could not find that lesson.'); return }
+      if (!res.ok) { setError('Could not load that lesson.'); return }
+      setOpen(await res.json()); window.scrollTo(0, 0)
+    }).catch(() => live && setError('Could not load that lesson.')).finally(() => live && setLoading(false))
+    return () => { live = false }
+  }, [slug])
+
+  const lockedTitle = locked ? (list?.find(m => m.slug === locked.slug)?.title ?? 'This lesson') : ''
 
   if (open) return (
     <article>
-      <p><button className="link" onClick={() => setOpen(null)}>{back}</button></p>
+      <p><a href={`#${base}`}>{back}</a></p>
       <h1>{open.title}</h1>
       <p className="hint">{TIER[open.tier]} · {open.minutes} min read · reviewed {open.reviewed}</p>
       {open.blocks.map((b, i) => b.type === 'h' ? <h2 key={i}>{b.text}</h2>
@@ -46,12 +56,13 @@ export default function Learn({ track = 'core', title = 'Learn', lead = DEFAULT_
       <h1>{title}</h1>
       <p className="lead">{lead}</p>
       {error && <p role="alert" className="error">{error}</p>}
+      {loading && <p>Loading…</p>}
       {locked && (
         <section className="card" role="status">
-          <h2>{locked.title}</h2>
+          <h2>{lockedTitle}</h2>
           <p>This lesson is part of <strong>{TIER[locked.tier]}</strong> membership.</p>
-          <p><a href="#/pricing">See membership options →</a></p>
-          <button className="link" onClick={() => setLocked(null)}>Close</button>
+          <p><a className="btn btn-primary" href="#/pricing">Upgrade to read it →</a></p>
+          <a href={`#${base}`}>Back to all lessons</a>
         </section>
       )}
       {(() => {
@@ -62,12 +73,12 @@ export default function Learn({ track = 'core', title = 'Learn', lead = DEFAULT_
             <ul className="lessons">
               {list!.filter(m => (m.group ?? '') === g).map(m => (
                 <li key={m.slug}>
-                  <button className="lesson" onClick={() => view(m)}>
+                  <a className="lesson" href={`#${base}/${m.slug}`}>
                     <span className={`badge ${m.tier}`}>{TIER[m.tier]}{m.locked ? ' · members' : ''}</span>
                     <strong>{m.title}</strong>
                     <span>{m.summary}</span>
                     <small>{m.minutes} min</small>
-                  </button>
+                  </a>
                 </li>
               ))}
             </ul>

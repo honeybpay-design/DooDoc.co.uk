@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetSplit, emergencyFund, monthsToGoal, savingsPlan, taxReserve, toPence } from './planners'
+import { amountError, budgetSplit, emergencyFund, monthsError, monthsToGoal, savingsPlan, taxReserve, toPence } from './planners'
 
 describe('tools', () => {
   it('converts pounds to pence without drift', () => { expect(toPence('0.07')).toBe(7); expect(toPence('1200.50')).toBe(120050) })
@@ -23,5 +23,36 @@ describe('tools', () => {
   it('plans a tax reserve', () => {
     expect(taxReserve(453180, 0, 12).monthly).toBe(37765) // matches the £377.65 blueprint example
     expect(taxReserve(453180, 453180, 6).monthly).toBe(0)
+  })
+})
+
+describe('input validation', () => {
+  it('says nothing about a blank field and accepts good values', () => {
+    expect(amountError('', 'The goal amount')).toBeNull()
+    expect(amountError('£1,200.50', 'x')).toBeNull()
+    expect(monthsError('', 'x')).toBeNull(); expect(monthsError('12', 'x')).toBeNull()
+  })
+  it('explains negative and non-numeric amounts', () => {
+    expect(amountError('-5', 'The goal amount')).toMatch(/cannot be negative/)
+    expect(amountError('£-1,000', 'x')).toMatch(/cannot be negative/)
+    expect(amountError('abc', 'x')).toMatch(/number of pounds/)
+    expect(amountError('1.234', 'x')).toMatch(/number of pounds/)
+  })
+  it('rejects zero only where it makes the answer meaningless', () => {
+    expect(amountError('0', 'The goal amount', true)).toMatch(/more than £0/)
+    expect(amountError('0', 'The amount set aside')).toBeNull()
+  })
+  it('explains 0, negative and non-whole months', () => {
+    expect(monthsError('0', 'The number of months')).toMatch(/at least 1 month/)
+    expect(monthsError('000', 'x')).toMatch(/at least 1 month/)
+    expect(monthsError('-3', 'x')).toMatch(/cannot be negative/)
+    expect(monthsError('1.5', 'x')).toMatch(/whole number/)
+    expect(monthsError('1000', 'x')).toMatch(/1 to 999/)
+  })
+  it('never returns NaN or Infinity from the planners', () => {
+    for (const v of [0, -1, NaN, Infinity]) {
+      const a = savingsPlan(100000, 0, v), b = taxReserve(100000, 0, v)
+      expect(Number.isFinite(a.monthly) && Number.isFinite(b.monthly)).toBe(true)
+    }
   })
 })

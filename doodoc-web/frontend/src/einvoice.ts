@@ -4,18 +4,29 @@
 import { parseAmount } from './money'
 
 export type Party = { name: string; email: string; street: string; city: string; postcode: string; vatId: string; companyNo: string }
-export type Line = { description: string; qty: string; unitCode: 'C62' | 'HUR' | 'DAY'; unitPrice: string }
+export type VatCode = 'S20' | 'S5' | 'Z' | 'E' | 'AE'
+export type Line = { description: string; qty: string; unitCode: 'C62' | 'HUR' | 'DAY'; unitPrice: string; vat: VatCode }
 export type Invoice = {
   number: string; issueDate: string; dueDate: string; buyerRef: string; note: string
-  vatRate: 0 | 20
+  vatRegistered: boolean // false: no VAT is charged and every line is category O (outside the scope of VAT)
   seller: Party; buyer: Party; lines: Line[]
   accountName: string; sortCode: string; accountNumber: string
 }
 
 export const UNIT_LABEL: Record<Line['unitCode'], string> = { C62: 'Item', HUR: 'Hour', DAY: 'Day' }
 
+/** VAT choices per line, with the UBL / EN 16931 tax category code each one maps to (S standard, Z zero, E exempt, AE reverse charge). */
+export const VAT_OPTIONS: Record<VatCode, { label: string; cat: 'S' | 'Z' | 'E' | 'AE'; rate: number; reason?: string }> = {
+  S20: { label: '20% standard rate', cat: 'S', rate: 20 },
+  S5: { label: '5% reduced rate', cat: 'S', rate: 5 },
+  Z: { label: '0% zero rated', cat: 'Z', rate: 0 },
+  E: { label: 'Exempt from VAT', cat: 'E', rate: 0, reason: 'Exempt from VAT' },
+  AE: { label: 'Reverse charge (customer accounts for VAT)', cat: 'AE', rate: 0, reason: 'Reverse charge: the customer must account for the VAT' },
+}
+const NOT_REGISTERED = { cat: 'O', rate: 0, reason: 'Not VAT registered' } as const
+
 export const emptyParty = (): Party => ({ name: '', email: '', street: '', city: '', postcode: '', vatId: '', companyNo: '' })
-export const emptyLine = (): Line => ({ description: '', qty: '1', unitCode: 'C62', unitPrice: '' })
+export const emptyLine = (): Line => ({ description: '', qty: '1', unitCode: 'C62', unitPrice: '', vat: 'S20' })
 
 /** yyyy-mm-dd in local time. */
 export const isoDate = (d: Date) =>
@@ -33,20 +44,37 @@ export const parseQty = (raw: string): number | null => (/^\d+(\.\d{1,2})?$/.tes
 
 export const penceOf = (raw: string): number | null => { const a = parseAmount(raw); return a === null ? null : Math.round(Number(a) * 100) }
 
-export type Totals = { lines: number[]; net: number; vat: number; gross: number }
+/** One VAT breakdown row: all lines sharing a tax category and rate. */
+export type TaxGroup = { key: VatCode | 'O'; cat: string; rate: number; reason?: string; net: number; vat: number }
+export type Totals = { lines: number[]; net: number; vat: number; gross: number; groups: TaxGroup[] }
 
-export function totals(inv: Pick<Invoice, 'lines' | 'vatRate'>): Totals {
+export function totals(inv: Pick<Invoice, 'lines' | 'vatRegistered'>): Totals {
   const lines = inv.lines.map(l => {
     const q = parseQty(l.qty), p = penceOf(l.unitPrice)
     return q === null || p === null ? 0 : Math.round(q * p)
   })
+  const byKey = new Map<TaxGroup['key'], TaxGroup>()
+  inv.lines.forEach((l, i) => {
+    const key = inv.vatRegistered ? l.vat : 'O'
+    const g = byKey.get(key) ?? { key, ...(key === 'O' ? NOT_REGISTERED : VAT_OPTIONS[key]), net: 0, vat: 0 }
+    g.net += lines[i]; byKey.set(key, g)
+  })
+  // EN 16931: VAT is worked out once per category/rate on that group's net total, then added up.
+  const groups = [...byKey.values()].map(g => ({ ...g, vat: Math.round((g.net * g.rate) / 100) }))
   const net = lines.reduce((a, b) => a + b, 0)
-  const vat = Math.round((net * inv.vatRate) / 100)
-  return { lines, net, vat, gross: net + vat }
+  const vat = groups.reduce((a, g) => a + g.vat, 0)
+  return { lines, net, vat, gross: net + vat, groups }
 }
+
+/** Confirmation shown after the XML file has been handed to the browser. */
+export const xmlDownloadedMessage = (fileName: string) =>
+  `UBL XML downloaded as ${fileName}. Check that your customer's system can accept it before you send it.`
 
 const validDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s))
 const emailOk = (s: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(s)
+
+/** Reverse charge lines need the customer's VAT number on the invoice. */
+export const needsBuyerVat = (inv: Pick<Invoice, 'lines' | 'vatRegistered'>) => inv.vatRegistered && inv.lines.some(l => l.vat === 'AE')
 
 export function validate(inv: Invoice): string[] {
   const e: string[] = []
@@ -60,7 +88,8 @@ export function validate(inv: Invoice): string[] {
     if (!emailOk(p.email)) e.push(`Add a valid email for ${who} business (used as the e-invoice address).`)
   }
   if (!inv.buyerRef.trim()) e.push("Add your customer's reference (for example their PO number or contact name). E-invoices require one.")
-  if (inv.vatRate > 0 && !inv.seller.vatId.trim()) e.push('Add your VAT number, or choose "Not VAT registered".')
+  if (inv.vatRegistered && !inv.seller.vatId.trim()) e.push('Add your VAT number, or choose "Not VAT registered".')
+  if (needsBuyerVat(inv) && !inv.buyer.vatId.trim()) e.push("Add your customer's VAT number: it is required when a line uses the reverse charge.")
   if (inv.lines.length === 0) e.push('Add at least one line.')
   inv.lines.forEach((l, i) => {
     if (!l.description.trim()) e.push(`Line ${i + 1}: add a description.`)
@@ -102,10 +131,11 @@ function party(tag: 'AccountingSupplierParty' | 'AccountingCustomerParty', p: Pa
 export function buildUbl(inv: Invoice): string {
   const t = totals(inv)
   const cur = 'currencyID="GBP"'
-  const vat = inv.vatRate > 0
-  const category = vat
-    ? `<cbc:ID>S</cbc:ID><cbc:Percent>${inv.vatRate}.00</cbc:Percent>`
-    : `<cbc:ID>O</cbc:ID><cbc:TaxExemptionReason>Not VAT registered</cbc:TaxExemptionReason>`
+  const vat = inv.vatRegistered
+  /** UBL TaxCategory children in schema order. The exemption reason belongs on the invoice-level breakdown only. */
+  const category = (g: Pick<TaxGroup, 'cat' | 'rate' | 'reason'>, withReason: boolean) =>
+    `<cbc:ID>${g.cat}</cbc:ID>${g.cat === 'O' ? '' : `<cbc:Percent>${g.rate.toFixed(2)}</cbc:Percent>`}${withReason && g.reason ? `<cbc:TaxExemptionReason>${esc(g.reason)}</cbc:TaxExemptionReason>` : ''}`
+  const lineGroup = (l: Line) => t.groups.find(g => g.key === (vat ? l.vat : 'O'))!
   const bank = inv.sortCode.trim() && inv.accountNumber.trim() ? `
   <cac:PaymentMeans>
     <cbc:PaymentMeansCode>30</cbc:PaymentMeansCode>
@@ -122,7 +152,7 @@ export function buildUbl(inv: Invoice): string {
     <cbc:LineExtensionAmount ${cur}>${fmt(t.lines[i])}</cbc:LineExtensionAmount>
     <cac:Item>
       <cbc:Name>${clean(l.description)}</cbc:Name>
-      <cac:ClassifiedTaxCategory>${category.replace('<cbc:TaxExemptionReason>Not VAT registered</cbc:TaxExemptionReason>', '')}<cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>
+      <cac:ClassifiedTaxCategory>${category(lineGroup(l), false)}<cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>
     </cac:Item>
     <cac:Price><cbc:PriceAmount ${cur}>${fmt(penceOf(l.unitPrice)!)}</cbc:PriceAmount></cac:Price>
   </cac:InvoiceLine>`).join('\n')
@@ -139,14 +169,14 @@ export function buildUbl(inv: Invoice): string {
   <cbc:DocumentCurrencyCode>GBP</cbc:DocumentCurrencyCode>
   <cbc:BuyerReference>${clean(inv.buyerRef)}</cbc:BuyerReference>
 ${party('AccountingSupplierParty', inv.seller, vat)}
-${party('AccountingCustomerParty', inv.buyer, false)}${bank}
+${party('AccountingCustomerParty', inv.buyer, needsBuyerVat(inv))}${bank}
   <cac:TaxTotal>
     <cbc:TaxAmount ${cur}>${fmt(t.vat)}</cbc:TaxAmount>
-    <cac:TaxSubtotal>
-      <cbc:TaxableAmount ${cur}>${fmt(t.net)}</cbc:TaxableAmount>
-      <cbc:TaxAmount ${cur}>${fmt(t.vat)}</cbc:TaxAmount>
-      <cac:TaxCategory>${category}<cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory>
-    </cac:TaxSubtotal>
+${t.groups.map(g => `    <cac:TaxSubtotal>
+      <cbc:TaxableAmount ${cur}>${fmt(g.net)}</cbc:TaxableAmount>
+      <cbc:TaxAmount ${cur}>${fmt(g.vat)}</cbc:TaxAmount>
+      <cac:TaxCategory>${category(g, true)}<cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory>
+    </cac:TaxSubtotal>`).join('\n')}
   </cac:TaxTotal>
   <cac:LegalMonetaryTotal>
     <cbc:LineExtensionAmount ${cur}>${fmt(t.net)}</cbc:LineExtensionAmount>

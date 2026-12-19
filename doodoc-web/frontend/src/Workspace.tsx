@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { longDate, upcoming } from './dates'
 import { LatestUpdates } from './Updates'
+import { useSession } from './session'
 
 export const WORKSPACE_NAV = [
   ['/workspace', 'Overview'],
   ['/calculator', 'Tax estimate'],
   ['/invoices', 'Invoices'],
+  ['/money', 'Money summary'],
+  ['/tax-back', 'Tax you can claim back'],
   ['/tax-to-grow', 'Tax-To-Grow'],
   ['/updates', 'Updates'],
   ['/learn', 'Learn'],
@@ -13,20 +16,17 @@ export const WORKSPACE_NAV = [
   ['/pricing', 'Membership'],
 ] as const
 
-const TIER: Record<string, string> = { free: 'Free', standard: 'Standard', pro: 'Pro' }
+const TIER: Record<string, string> = { free: 'Free', standard: 'Plus', pro: 'Pro' }
 type Lesson = { slug: string; title: string; summary: string; tier: string; minutes: number; locked: boolean }
 
 function useMembership() {
-  const [tier, setTier] = useState<string | null>(null)
-  useEffect(() => {
-    fetch('/v1/billing/status').then(r => r.json()).then(d => setTier(d.tier)).catch(() => setTier(null))
-  }, [])
-  return tier
+  return useSession().session?.tier ?? null
 }
 
-/** App shell for signed-out, no-account use: sidebar navigation around every tool. */
+/** App shell: sidebar navigation around every tool. Free tools need no account. */
 export function Shell({ route, children }: { route: string; children: ReactNode }) {
-  const tier = useMembership()
+  const { session } = useSession()
+  const tier = session?.tier ?? null
   useEffect(() => {
     document.querySelector('.ws-side nav a[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
   }, [route])
@@ -46,7 +46,7 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
           <span className="ws-plan-label">Your plan</span>
           <strong>{tier ? TIER[tier] ?? tier : '…'}</strong>
           {tier === 'free' && <a href="#/pricing">Unlock all lessons →</a>}
-          <a href="#/signin">{tier === 'free' ? 'Member sign in' : 'Account'}</a>
+          <a href="#/account">{session?.signed_in ? 'Account' : 'Sign in'}</a>
         </div>
         <a className="ws-home" href="#/">← Back to home page</a>
       </aside>
@@ -71,7 +71,7 @@ export function Overview() {
   return (
     <>
       <h1>Your workspace</h1>
-      <p className="lead">Everything for the self-employed money side in one place. Nothing you type here is stored.</p>
+      <p className="lead">Everything for the self-employed money side in one place. The tax estimate and money tools store nothing you type; members can save invoices and keep a monthly income and spending summary.</p>
 
       <section aria-label="At a glance" className="ws-tiles">
         <div className="ws-tile">
@@ -145,7 +145,7 @@ export function Overview() {
           <p><a href="#/learn">All lessons →</a></p>
           {hasLocked && tier === 'free' && (
             <div className="ws-upsell"><strong>More lessons for members</strong>
-              <span>Standard unlocks the core set, Pro adds the advanced lessons.</span>
+              <span>Plus unlocks the core set, Pro adds the advanced lessons.</span>
               <a className="btn btn-primary" href="#/pricing">See membership</a></div>
           )}
         </section>

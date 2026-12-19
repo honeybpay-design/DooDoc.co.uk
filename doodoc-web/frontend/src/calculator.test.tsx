@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import Calculator, { Split } from './Calculator'
+import Calculator, { LossNotice, Split } from './Calculator'
 
 describe('calculator page', () => {
   it('shows a placeholder before any estimate and keeps the form first', () => {
@@ -23,5 +23,16 @@ describe('where the profit goes', () => {
     const widths = [...renderToStaticMarkup(<Split profit={100} incomeTax={150} ni={-5} />).matchAll(/width:([\d.]+)%/g)].map(m => Number(m[1]))
     expect(widths.every(w => w >= 0 && w <= 100)).toBe(true)
     expect(renderToStaticMarkup(<Split profit={0} incomeTax={0} ni={0} />)).toBe('')
+  })
+})
+
+describe('loss explanation', () => {
+  it('explains that no tax is due on a loss and that it may be carried forward, without inventing figures', () => {
+    const out = renderToStaticMarkup(<LossNotice loss="4500.50" />)
+    expect(out).toContain('role="status"')
+    expect(out).toContain('£4,500.50 more than your income')
+    expect(out).toContain('No Income Tax or Class 4 National Insurance is due on a loss')
+    expect(out).toContain('carry the loss forward against future profits of the same trade')
+    expect(out).toContain('check')
   })
 })

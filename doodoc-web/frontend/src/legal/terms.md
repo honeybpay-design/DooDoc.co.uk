@@ -14,15 +14,15 @@ DooDoc gives you tax estimates, lessons and money tools for people in the UK. It
 You must be 18 or over. We give the rights in these terms to every individual customer, including sole traders who buy a membership for their business.
 
 ## 4. Free use and memberships
-The tax estimate, invoice tool, money tools, Tax-To-Grow articles and free lessons can be used without an account. Lessons marked Standard or Pro need a paid membership.
+The tax estimate, invoice tool, money tools, Tax-To-Grow articles and free lessons can be used without an account. Lessons marked Plus or Pro need a paid membership.
 
-There are no user accounts. After you pay we set one essential cookie on your device so the site knows you are a member. If you use a new device or clear your cookies, you can ask for a sign-in link by email on the Membership page.
+You need an account to buy a membership, save invoices or use the monthly money summary. You create and sign in to it through Microsoft Entra, and we set one essential cookie on your device so the site knows who you are. The free tools need no account. You can sign in again on any device from the Sign in page.
 
 ## 5. Membership, price and payment
 > **Key information before you subscribe**
 > - Your membership **renews automatically** and you will keep paying until you end it.
 > - There is **no minimum period**. You can end it at any time.
-> - Standard costs {{standard_month}} a month, or {{standard_year}} a year (that is {{standard_year_monthly}} a month). Pro costs {{pro_month}} a month, or {{pro_year}} a year (that is {{pro_year_monthly}} a month).
+> - Plus costs {{standard_month}} a month, or {{standard_year}} a year (that is {{standard_year_monthly}} a month). Pro costs {{pro_month}} a month, or {{pro_year}} a year (that is {{pro_year_monthly}} a month).
 > - The least you can pay is one period: {{standard_month}} or {{pro_month}} for a monthly plan, {{standard_year}} or {{pro_year}} for a yearly plan.
 > - To end it, use **Manage or cancel your membership** on the [Membership page](#/pricing). You do not need to give a reason.
 > - You keep access until the end of the period you have paid for.
@@ -53,7 +53,7 @@ If you renew onto a **yearly** plan you have a new right to cancel for 14 days a
 - Each reminder tells you the amount, the date and how to end your membership.
 
 ## 9. Using the service properly
-Do not break, overload, scrape or misuse the service, or try to get paid content without paying. Do not share your sign-in link. We may suspend access if you do.
+Do not break, overload, scrape or misuse the service, or try to get paid content without paying. Do not share your account. We may suspend access if you do.
 
 ## 10. Our responsibility to you
 Nothing in these terms limits any right you have by law, or our liability for death or personal injury caused by our negligence, for fraud, or for anything else the law does not allow us to limit.

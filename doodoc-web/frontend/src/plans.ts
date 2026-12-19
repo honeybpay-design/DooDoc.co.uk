@@ -9,12 +9,28 @@ export const PRICE: Record<Plan, Record<Interval, number>> = { standard: { month
 /** Set to true only after a solicitor has approved the texts. While false, each legal page says it is awaiting review. */
 export const LEGAL_REVIEWED = false
 
-export const LEGAL_VERSION = '1.0 (18 December 2026)'
+export const LEGAL_VERSION = '1.3 (19 December 2026)'
 
 export const pounds = (n: number) => `£${Number.isInteger(n) ? n : n.toFixed(2)}`
 export const monthlyEquivalent = (plan: Plan) => Math.round((PRICE[plan].year / 12) * 100) / 100
 
-export const PLAN_NAME: Record<Plan, string> = { standard: 'Standard', pro: 'Pro' }
+export const PLAN_NAME: Record<Plan, string> = { standard: 'Plus', pro: 'Pro' }
+
+/** Saved invoices included in Plus (Pro is unlimited). Must equal PLUS_INVOICE_LIMIT in backend/app/entitlements.py.
+ * Owner-confirmed 2026-12-19. */
+export const PLUS_INVOICE_LIMIT = 30
+
+/** What each plan includes, for the comparison table. Free, Plus, Pro. The server enforces all of it; this is only the description. */
+export const COMPARISON: { feature: string; free: string; standard: string; pro: string }[] = [
+  { feature: 'Tax estimate (2026/27)', free: 'Yes', standard: 'Yes', pro: 'Yes' },
+  { feature: 'Money tools: tax reserve, savings goals, emergency fund, budget', free: 'Yes', standard: 'Yes', pro: 'Yes' },
+  { feature: 'Tax-To-Grow articles', free: 'Yes', standard: 'Yes', pro: 'Yes' },
+  { feature: 'Invoice builder, print or PDF, e-invoice XML', free: 'Yes', standard: 'Yes', pro: 'Yes' },
+  { feature: 'Lessons', free: '2 free lessons', standard: 'All 9 lessons', pro: 'All 9 lessons' },
+  { feature: 'Monthly summary: this month against last, what changed, bank statement import', free: 'Example only', standard: 'Yes', pro: 'Yes' },
+  { feature: 'Tax you may be able to claim back (checklist)', free: 'Yes', standard: 'Yes', pro: 'Yes' },
+  { feature: 'Saved invoices (create, edit, delete, mark sent or paid)', free: 'Not included', standard: `Up to ${PLUS_INVOICE_LIMIT}`, pro: 'Unlimited' },
+]
 
 /** Key pre-contract information for one plan and billing period (DMCC Act 2024, Schedule 23, Part 1). */
 export function keyInformation(plan: Plan, interval: Interval): string[] {
