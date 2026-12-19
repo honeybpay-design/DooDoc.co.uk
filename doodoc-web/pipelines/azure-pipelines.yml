@@ -70,7 +70,7 @@ stages:
                 export PG_ADMIN_PASSWORD='what-if-only-Aa1_'
                 for e in dev stg prod; do
                   echo "=== what-if $e"
-                  az deployment group what-if --subscription $(subscriptionId) -g rg-doodoc-$e-uks \
+                  az deployment group what-if --validation-level ProviderNoRbac --subscription $(subscriptionId) -g rg-doodoc-$e-uks \
                     --parameters environments/$e.bicepparam --no-pretty-print --query "changes[].changeType" -o tsv | sort | uniq -c
                 done
 
